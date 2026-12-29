@@ -18,14 +18,22 @@
 
 <br>
 
-<a href="https://ldchenzee.github.io/RootSSHCarPlay/"><b>🌐 项目官网：查看界面截图、功能说明与常见问题</b></a>
+<a href="https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay.exe"><b>⬇️ 下载最新版 RootSSHCarPlay.exe</b></a>
+&nbsp;｜&nbsp;
+<a href="https://ldchenzee.github.io/RootSSHCarPlay/"><b>🌐 项目官网</b></a>
+&nbsp;｜&nbsp;
+<a href="#download"><b>📖 使用教程</b></a>
 
 </div>
 
 > [!IMPORTANT]
 > **实测兼容范围**：**AMD HW4.0 200.11** 实测可以一键部署；**其它系统版本** 需要使用 **AI 工作模式** 配合调试蓝牙及 Wi-Fi 热点。
 
+**快速导航：** [界面预览](#preview) · [功能亮点](#features) · [下载程序](#download) · [开始前准备](#prepare) · [四步教程](#steps) · [车机设置页](#settings) · [常见问题](#faq) · [免责声明](#disclaimer)
+
 ---
+
+<a id="features" name="features"></a>
 
 ## ✨ 功能亮点
 
@@ -36,8 +44,21 @@
 - **高级功能**：导航音量、行车观看剧场、行车个性喇叭、座椅调节、屏蔽 OTA 更新、热点共享 SIM 流量、上车自动恢复窗口、恢复全屏延时、维修模式。
 - **车机状态与优化加速**：实时查看 CPU、内存、磁盘使用率和温度，一键清理无用进程、临时日志和缓存。
 
+<a id="preview" name="preview"></a>
 
 ---
+
+## 📸 界面预览
+
+装好之后，在车机屏幕上打开 **CarPlay 设置**，就能看到下面这些界面：顶部是车机状态与优化加速，中间是无线连接和一键修复，下面是已配对设备和 9 项高级功能。
+
+<p align="center">
+  <img src="docs/images/carplay-settings-latest.png" width="520" alt="车机 CarPlay 设置页：车机状态、优化加速、无线连接、一键修复、已配对设备与高级功能">
+</p>
+
+---
+
+<a id="flow" name="flow"></a>
 
 ## ⚡ 30 秒看懂流程
 
@@ -50,6 +71,8 @@
 
 ---
 
+<a id="download" name="download"></a>
+
 ## 📥 下载程序
 
 1. 打开本仓库的 **[Releases](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest)** 页面。
@@ -58,10 +81,12 @@
 4. 第一次启动会自动生成这台电脑自己的 SSH 密钥；连上车机后，配置项会实时读取。
 
 > [!NOTE]
-> 当前版本 SHA-256：`71B0F09A138E2A800721F8F74F7C9873384B1F368DAA8A9001516289F61C4148`
+> 当前版本 **v1.0.0**（约 35 MB）· SHA-256：`71B0F09A138E2A800721F8F74F7C9873384B1F368DAA8A9001516289F61C4148`
 > 下载后可以用命令 `certutil -hashfile RootSSHCarPlay.exe SHA256` 核对文件是否一致。
 
 ---
+
+<a id="prepare" name="prepare"></a>
 
 ## 🧰 开始前准备
 
@@ -79,6 +104,8 @@
 > U 盘制作一般只改 U 盘末尾的一个扇区，不会动里面的文件；但如果 U 盘末尾没有预留空间，程序会提示**清空整块 U 盘重做**。所以请用闲置 U 盘，或提前把资料备份出来。
 
 ---
+
+<a id="steps" name="steps"></a>
 
 ## 🚀 第一步：打开程序
 
@@ -147,13 +174,11 @@
 
 ---
 
+<a id="settings" name="settings"></a>
+
 ## 🖥️ 车机上的 CarPlay 设置页
 
-装好之后，在车机上打开 **CarPlay 设置**。最新界面长这样：
-
-<p align="center">
-  <img src="docs/images/carplay-settings-latest.png" width="520" alt="车机 CarPlay 设置页：无线连接、一键修复、高级功能与车机状态界面">
-</p>
+装好之后，在车机上打开 **CarPlay 设置**。为了少翻页，下面按区域说明每个设置怎么用：
 
 ### 📶 无线连接
 
@@ -197,6 +222,8 @@
 | 🛠️ **维修模式** | 进入车机维修模式界面 | 需要时再进入 |
 
 ---
+
+<a id="faq" name="faq"></a>
 
 ## 🛠️ 常见问题速查（Root / SSH / CarPlay）
 
@@ -259,15 +286,23 @@ RootSSHCarPlay/
 │  ├─ agent_server.py               # 本机 HTTP 服务
 │  ├─ rev_ssh_server.py             # 反向 SSH 隧道服务
 │  └─ protect.crproj                # ConfuserEx 保护配置示例
-└─ Releases/                        # GitHub 发布页
-   └─ RootSSHCarPlay.exe            # 可直接使用的程序
+└─ src/                             # 源码（仅用于查看实现）
+   ├─ *.cs                          # C# WinForms 源码
+   ├─ app.ico                       # 程序图标
+   ├─ agent_server.py               # 本机 HTTP 服务
+   ├─ rev_ssh_server.py             # 反向 SSH 隧道服务
+   └─ protect.crproj                # ConfuserEx 保护配置示例
 ```
+
+可直接使用的 `RootSSHCarPlay.exe` 请在仓库右侧 **Releases** 页面下载。
 
 源码和文档用于查看实现和界面说明。可直接使用的程序通过本仓库 **Releases** 发布。
 
 **相关关键词**：车机一键 Root、车机 SSH 隧道、CarPlay 一键部署、无线 CarPlay 安装、U 盘制作车机触发盘、屏蔽 OTA 更新、车机状态监测、优化加速。
 
 ---
+
+<a id="disclaimer" name="disclaimer"></a>
 
 ## ⚠️ 免责声明
 
@@ -286,6 +321,8 @@ RootSSHCarPlay/
 ---
 
 <div align="center">
+
+**遇到问题？** 先看 [常见问题速查](#faq)，还没解决可以 [提交 Issue](https://github.com/ldchenzee/RootSSHCarPlay/issues)
 
 **如果这个项目对你有帮助，点个 ⭐ Star 支持一下**
 
