@@ -22,18 +22,16 @@
 &nbsp;｜&nbsp;
 <a href="https://ldchenzee.github.io/RootSSHCarPlay/"><b>🌐 项目官网</b></a>
 &nbsp;｜&nbsp;
-<a href="#download"><b>📖 使用教程</b></a>
+<a href="#-下载程序"><b>📖 使用教程</b></a>
 
 </div>
 
 > [!IMPORTANT]
 > **实测兼容范围**：**AMD HW4.0 200.11** 实测可以一键部署；**其它系统版本** 需要使用 **AI 工作模式** 配合调试蓝牙及 Wi-Fi 热点。
 
-**快速导航：** [界面预览](#preview) · [功能亮点](#features) · [下载程序](#download) · [开始前准备](#prepare) · [四步教程](#steps) · [车机设置页](#settings) · [常见问题](#faq) · [免责声明](#disclaimer)
+**快速导航：** [界面预览](#-界面预览) · [功能亮点](#-功能亮点) · [下载程序](#-下载程序) · [开始前准备](#-开始前准备) · [四步教程](#-第一步打开程序) · [车机设置页](#️-车机上的-carplay-设置页) · [常见问题](#️-常见问题速查root--ssh--carplay) · [免责声明](#️-免责声明)
 
 ---
-
-<a id="features" name="features"></a>
 
 ## ✨ 功能亮点
 
@@ -43,8 +41,6 @@
 - **车机 CarPlay 设置**：蓝牙适配器自动 / 前排 / 后排选择、Wi-Fi 热点状态、已配对手机管理、一键修复连接。
 - **高级功能**：导航音量、行车观看剧场、行车个性喇叭、座椅调节、屏蔽 OTA 更新、热点共享 SIM 流量、上车自动恢复窗口、恢复全屏延时、维修模式。
 - **车机状态与优化加速**：实时查看 CPU、内存、磁盘使用率和温度，一键清理无用进程、临时日志和缓存。
-
-<a id="preview" name="preview"></a>
 
 ---
 
@@ -58,8 +54,6 @@
 
 ---
 
-<a id="flow" name="flow"></a>
-
 ## ⚡ 30 秒看懂流程
 
 | 步骤 | 你要做什么 | 看到什么算成功 |
@@ -70,8 +64,6 @@
 | **4️⃣ 正常使用** | 在车机打开 CarPlay，iPhone 开蓝牙和 Wi-Fi | 显示 CarPlay 画面，连接正常 |
 
 ---
-
-<a id="download" name="download"></a>
 
 ## 📥 下载程序
 
@@ -85,8 +77,6 @@
 > 下载后可以用命令 `certutil -hashfile RootSSHCarPlay.exe SHA256` 核对文件是否一致。
 
 ---
-
-<a id="prepare" name="prepare"></a>
 
 ## 🧰 开始前准备
 
@@ -104,8 +94,6 @@
 > U 盘制作一般只改 U 盘末尾的一个扇区，不会动里面的文件；但如果 U 盘末尾没有预留空间，程序会提示**清空整块 U 盘重做**。所以请用闲置 U 盘，或提前把资料备份出来。
 
 ---
-
-<a id="steps" name="steps"></a>
 
 ## 🚀 第一步：打开程序
 
@@ -174,8 +162,6 @@
 
 ---
 
-<a id="settings" name="settings"></a>
-
 ## 🖥️ 车机上的 CarPlay 设置页
 
 装好之后，在车机上打开 **CarPlay 设置**。为了少翻页，下面按区域说明每个设置怎么用：
@@ -222,8 +208,6 @@
 | 🛠️ **维修模式** | 进入车机维修模式界面 | 需要时再进入 |
 
 ---
-
-<a id="faq" name="faq"></a>
 
 ## 🛠️ 常见问题速查（Root / SSH / CarPlay）
 
@@ -301,8 +285,6 @@ RootSSHCarPlay/
 **相关关键词**：车机一键 Root、车机 SSH 隧道、CarPlay 一键部署、无线 CarPlay 安装、U 盘制作车机触发盘、屏蔽 OTA 更新、车机状态监测、优化加速。
 
 ---
-
-<a id="disclaimer" name="disclaimer"></a>
 
 ## ⚠️ 免责声明
 
