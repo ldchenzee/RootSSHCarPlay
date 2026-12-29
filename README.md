@@ -17,7 +17,7 @@
 </div>
 
 > [!IMPORTANT]
-> 本仓库是**公开脱敏展示版**：不包含 SSH 私钥、车辆配置数据、内置运行包、CarPlay 安装包和可执行文件，不能直接编译运行或连接车机。下面的教程配合**完整版程序**使用。
+> 公开仓库里的源码是**脱敏展示版**，不包含任何人的 SSH 私钥和车辆配置数据；可直接使用的程序请到本仓库 **Releases** 下载 `RootSSHCarPlay.exe`。程序第一次打开会自动生成当前电脑自己的 SSH 密钥，配置项在连上车机后实时读取。
 
 ---
 
@@ -29,6 +29,19 @@
 | **2️⃣ 连车机** | 把 U 盘插到车机 USB 口，等 **3~5 秒**后拔掉 | 电脑顶部显示 **车机隧道 2200：已连通** |
 | **3️⃣ 装 CarPlay** | 进入 **⑥ CarPlay部署**，点 **一键安装 / 更新 CarPlay** | 弹窗提示 **部署完成** |
 | **4️⃣ 正常使用** | 在车机打开 CarPlay，iPhone 开蓝牙和 Wi-Fi | 显示 CarPlay 画面，连接正常 |
+
+---
+
+## 📥 下载程序
+
+1. 打开本仓库的 **[Releases](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest)** 页面。
+2. 下载附件 **[RootSSHCarPlay.exe](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay.exe)**（无需卡密）。
+3. 把 EXE 放到一个单独的文件夹里，右键 **以管理员身份运行**。
+4. 第一次启动会自动生成这台电脑自己的 SSH 密钥；连上车机后，配置项会实时读取。
+
+> [!NOTE]
+> 当前版本 SHA-256：`9E298FA0DEAC39490C5660C0E8ED307219C4E5336831D854B86388DDE6E3F6FE`
+> 下载后可以用命令 `certutil -hashfile RootSSHCarPlay.exe SHA256` 核对文件是否一致。
 
 ---
 
@@ -212,22 +225,23 @@ RootSSHCarPlay/
 │  └─ images/
 │     ├─ logo.png                   # 项目 LOGO
 │     └─ carplay-settings-latest.png # 最新 CarPlay 设置页截图
-└─ src/
-   ├─ *.cs                          # C# WinForms 脱敏源码
-   ├─ app.ico                       # 程序图标
-   ├─ agent_server.py               # 本机 HTTP 服务
-   ├─ rev_ssh_server.py             # 反向 SSH 隧道服务
-   └─ protect.crproj                # ConfuserEx 保护配置示例
+├─ src/                             # 脱敏源码（仅用于查看实现）
+│  ├─ *.cs                          # C# WinForms 源码
+│  ├─ app.ico                       # 程序图标
+│  ├─ agent_server.py               # 本机 HTTP 服务
+│  ├─ rev_ssh_server.py             # 反向 SSH 隧道服务
+│  └─ protect.crproj                # ConfuserEx 保护配置示例
+└─ Releases/                        # GitHub 发布页
+   └─ RootSSHCarPlay.exe            # 可直接使用的干净版程序
 ```
 
-公开仓库只用于查看实现和界面说明，已移除：
+源码和文档只用于查看实现和界面说明（已脱敏，不保证可直接编译），不包含：
 
-- SSH 私钥、车辆配置数据
+- SSH 私钥、固定公钥或车辆配置数据
 - `runtime_payload.zip`、`carplay_payload.tar.gz` 等内置运行包
-- CarPlay 安装包、可执行文件 EXE
-- 旧版 Release 和卡密相关代码
+- 卡密验证相关代码
 
-完整功能保留在私人版本中。
+可直接使用的程序通过本仓库 **Releases** 发布；EXE 首次运行会自动生成当前电脑自己的 SSH 密钥，配置表也只在连上车机后实时读取，不内置任何车辆配置值。
 
 ---
 
@@ -242,7 +256,7 @@ RootSSHCarPlay/
 4. **责任自负**：因使用或无法使用本项目导致的车辆损坏、系统故障、数据丢失、保修失效、功能受限、交通事故、人身伤害或财产损失等，均由使用者自行承担；项目作者及贡献者不承担任何直接或间接责任。
 5. **安全驾驶**：涉及行车安全的功能（包括但不限于行驶中观看视频、行车个性喇叭、屏蔽 OTA 更新等）请谨慎开启并遵守当地法律法规；驾驶过程中请勿操作或观看屏幕，因使用不当造成的一切后果由使用者自行承担。
 6. **第三方无关联**：本项目为独立项目，与任何车辆厂商、系统厂商或第三方品牌均无关联、合作或授权关系；相关商标、软件和服务归各自权利人所有。
-7. **第三方修改与分发**：本公开仓库仅提供脱敏源码和说明，不包含可执行文件、安装包、私钥或车辆配置数据；从第三方获取的修改版、整合包或分发包与本项目作者无关，请自行甄别。
+7. **第三方修改与分发**：本仓库源码和说明不包含私钥或车辆配置数据；可直接使用的程序仅通过本仓库 Releases 发布。从第三方获取的修改版、整合包或分发包与本项目作者无关，请自行甄别。
 8. **合规使用**：请在使用前自行了解并遵守所在地区法律法规、车辆保修条款和相关服务协议。
 
 ---
