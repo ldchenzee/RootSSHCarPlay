@@ -12,7 +12,7 @@
 <img src="https://img.shields.io/badge/%E4%B8%80%E9%94%AE-Root-2563EB?style=for-the-badge" alt="一键 Root">
 <img src="https://img.shields.io/badge/SSH-%E9%9A%A7%E9%81%93-0EA5E9?style=for-the-badge" alt="SSH 隧道">
 <img src="https://img.shields.io/badge/CarPlay-%E4%B8%80%E9%94%AE%E9%83%A8%E7%BD%B2-22C55E?style=for-the-badge" alt="CarPlay 一键部署">
-<img src="https://img.shields.io/badge/%E6%97%A0%E9%9C%80%E5%8D%A1%E5%AF%86-%E5%8D%B3%E5%BC%80%E5%8D%B3%E7%94%A8-8B5CF6?style=for-the-badge" alt="无需卡密 即开即用">
+<img src="https://img.shields.io/badge/%E5%8D%B3%E5%BC%80%E5%8D%B3%E7%94%A8-%E4%B8%80%E9%94%AE%E9%83%A8%E7%BD%B2-8B5CF6?style=for-the-badge" alt="即开即用 一键部署">
 
 </div>
 
@@ -38,7 +38,7 @@
 ## 📥 下载程序
 
 1. 打开本仓库的 **[Releases](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest)** 页面。
-2. 下载附件 **[RootSSHCarPlay.exe](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay.exe)**（无需卡密）。
+2. 下载附件 **[RootSSHCarPlay.exe](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay.exe)**。
 3. 把 EXE 放到一个单独的文件夹里，右键 **以管理员身份运行**。
 4. 第一次启动会自动生成这台电脑自己的 SSH 密钥；连上车机后，配置项会实时读取。
 
@@ -70,7 +70,7 @@
 1. 找到 `RootSSHCarPlay.exe`，**右键 → 以管理员身份运行**。
 2. 第一次启动会自动准备运行环境，等 **3~8 秒**进入主界面。
 3. 顶部能看到 `① U 盘 / SSH 通道` 到 `⑥ CarPlay部署` 这些页面就正常。
-4. 程序**不需要卡密，也没有登录步骤**，打开就能直接用。
+4. 程序打开就能直接用。
 
 > [!TIP]
 > 如果双击没反应，或者被杀毒软件拦了：先把整个程序文件夹加入信任区/白名单，再右键“以管理员身份运行”。
@@ -244,7 +244,6 @@ RootSSHCarPlay/
 
 - SSH 私钥、固定公钥或车辆配置数据
 - `runtime_payload.zip`、`carplay_payload.tar.gz` 等内置运行包
-- 卡密验证相关代码
 
 可直接使用的程序通过本仓库 **Releases** 发布；EXE 首次运行会自动生成当前电脑自己的 SSH 密钥，配置表也只在连上车机后实时读取，不内置任何车辆配置值。
 
