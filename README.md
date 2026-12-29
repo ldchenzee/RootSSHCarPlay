@@ -52,6 +52,14 @@
   <img src="docs/images/carplay-settings-latest.png" width="520" alt="车机 CarPlay 设置页：车机状态、优化加速、无线连接、一键修复、已配对设备与高级功能">
 </p>
 
+**Windows 程序界面**
+
+| 主界面 · U 盘 / SSH 通道 | CarPlay 一键部署 |
+| :---: | :---: |
+| <img src="docs/images/exe-main.png" width="420" alt="RootSSHCarPlay EXE 主界面：U 盘 / SSH 通道、一键制作 U 盘并启动 SSH"> | <img src="docs/images/exe-carplay.png" width="420" alt="RootSSHCarPlay EXE CarPlay 一键部署页面"> |
+| **车机配置开关** | **文件管理** |
+| <img src="docs/images/exe-config.png" width="420" alt="RootSSHCarPlay EXE 车机配置开关页面"> | <img src="docs/images/exe-files.png" width="420" alt="RootSSHCarPlay EXE 文件管理页面"> |
+
 ---
 
 ## ⚡ 30 秒看懂流程

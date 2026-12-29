@@ -178,6 +178,15 @@
   .mini{background:#fff;border:1px solid var(--hair);border-radius:16px;padding:15px 16px;box-shadow:var(--shadow-sm)}
   .mini h3{margin:0 0 4px;font-size:15px;font-weight:800;color:#0b1b33}
   .mini p{margin:0;font-size:13.3px;line-height:1.7;color:var(--ink2)}
+  .exeGallery{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .exeShot{margin:0;background:#fff;border:1px solid var(--hair);border-radius:16px;padding:8px 8px 0;
+    box-shadow:var(--shadow-sm);transition:.16s}
+  .exeShot:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:#cfe0f5}
+  .exeShot a{display:block;line-height:0}
+  .exeShot img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c2028;background:#171a21}
+  .exeShot figcaption{padding:9px 4px 10px;line-height:1.5}
+  .exeShot figcaption b{display:block;font-size:13.8px;font-weight:800;color:#0b1b33}
+  .exeShot figcaption span{display:block;margin-top:2px;font-size:12.2px;color:var(--muted)}
 
   /* 30 秒流程表 */
   .tableWrap{background:#fff;border:1px solid var(--hair);border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
@@ -309,6 +318,7 @@
     .quickNav .navLabel{width:100%;margin:0 0 2px 4px}
     .stats{grid-template-columns:repeat(2,1fr);margin-top:18px}
     .grid3,.advGrid{grid-template-columns:1fr}
+    .exeGallery{grid-template-columns:1fr}
     section{margin-top:36px}
     h2{font-size:21px}
     .dlTop{align-items:flex-start}
@@ -462,6 +472,35 @@
       <div class="mini"><h3>车机状态一眼看清</h3><p>CPU、内存、磁盘的使用率和温度实时显示，2 秒刷新一次。</p></div>
       <div class="mini"><h3>一键优化加速</h3><p>清理无用进程、临时日志和缓存垃圾，释放内存，不用手动敲命令。</p></div>
       <div class="mini"><h3>设置都在车机上</h3><p>无线连接、已配对设备、9 项高级功能都能直接在车机屏幕上操作。</p></div>
+    </div>
+
+    <div class="subsection-title">Windows EXE 功能界面 <span>实际运行截图 · 点击看大图</span></div>
+    <p class="secSub">Windows 端程序把 U 盘制作、车机配置、文件管理和 CarPlay 部署都放在同一套界面里，下面是程序实际运行截图：</p>
+    <div class="exeGallery">
+      <figure class="exeShot">
+        <a href="images/exe-main.png" target="_blank" rel="noopener" aria-label="查看 EXE 主界面高清大图">
+          <img src="images/exe-main.png" width="1443" height="1093" loading="lazy" alt="RootSSHCarPlay EXE 主界面：U 盘 / SSH 通道、电脑网络、专用 U 盘和一键制作 U 盘并启动 SSH">
+        </a>
+        <figcaption><b>主界面 · U 盘 / SSH 通道</b><span>一键制作 U 盘并启动 SSH，查看电脑网络、U 盘状态和后台服务</span></figcaption>
+      </figure>
+      <figure class="exeShot">
+        <a href="images/exe-carplay.png" target="_blank" rel="noopener" aria-label="查看 CarPlay 一键部署界面高清大图">
+          <img src="images/exe-carplay.png" width="1443" height="1093" loading="lazy" alt="RootSSHCarPlay EXE CarPlay 一键部署页面：三步使用说明、一键安装 / 更新 CarPlay 按钮和部署进度">
+        </a>
+        <figcaption><b>CarPlay 一键部署</b><span>三步操作说明，点绿色按钮一键安装或更新 CarPlay，进度和结果实时显示</span></figcaption>
+      </figure>
+      <figure class="exeShot">
+        <a href="images/exe-config.png" target="_blank" rel="noopener" aria-label="查看车机配置开关界面高清大图">
+          <img src="images/exe-config.png" width="1443" height="1093" loading="lazy" alt="RootSSHCarPlay EXE 车机配置开关页面：分类筛选、中文说明和打开 / 关闭按钮">
+        </a>
+        <figcaption><b>车机配置开关</b><span>按大类 / 模块筛选，查看中文说明并按需打开或关闭车机功能</span></figcaption>
+      </figure>
+      <figure class="exeShot">
+        <a href="images/exe-files.png" target="_blank" rel="noopener" aria-label="查看文件管理界面高清大图">
+          <img src="images/exe-files.png" width="1443" height="1093" loading="lazy" alt="RootSSHCarPlay EXE 文件管理页面：SSH 通道浏览车机目录，支持上传、编辑、导出和权限管理">
+        </a>
+        <figcaption><b>文件管理</b><span>通过 SSH 通道浏览、编辑、上传、导出和修改车机文件</span></figcaption>
+      </figure>
     </div>
   </section>
 
