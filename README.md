@@ -304,7 +304,7 @@ RootSSHCarPlay/
 
 <div align="center">
 
-**遇到问题？** 先看 [常见问题速查](#faq)，还没解决可以 [提交 Issue](https://github.com/ldchenzee/RootSSHCarPlay/issues)
+**遇到问题？** 先看 [常见问题速查](#️-常见问题速查root--ssh--carplay)，还没解决可以 [提交 Issue](https://github.com/ldchenzee/RootSSHCarPlay/issues)
 
 **如果这个项目对你有帮助，点个 ⭐ Star 支持一下**
 
