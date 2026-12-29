@@ -15,6 +15,7 @@
 <img src="https://img.shields.io/badge/SSH-%E9%9A%A7%E9%81%93-0EA5E9?style=for-the-badge" alt="SSH 隧道">
 <img src="https://img.shields.io/badge/CarPlay-%E4%B8%80%E9%94%AE%E9%83%A8%E7%BD%B2-22C55E?style=for-the-badge" alt="CarPlay 一键部署">
 <img src="https://img.shields.io/badge/%E5%8D%B3%E5%BC%80%E5%8D%B3%E7%94%A8-%E4%B8%80%E9%94%AE%E9%83%A8%E7%BD%B2-8B5CF6?style=for-the-badge" alt="即开即用 一键部署">
+<img src="https://img.shields.io/github/v/release/ldchenzee/RootSSHCarPlay?style=for-the-badge&logo=github&label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=0F172A" alt="最新版本">
 
 <br>
 
@@ -23,6 +24,10 @@
 <a href="https://ldchenzee.github.io/RootSSHCarPlay/"><b>🌐 项目官网</b></a>
 &nbsp;｜&nbsp;
 <a href="#-下载程序"><b>📖 使用教程</b></a>
+&nbsp;｜&nbsp;
+<a href="https://github.com/ldchenzee/RootSSHCarPlay/stargazers"><b>⭐ 点个 Star</b></a>
+&nbsp;｜&nbsp;
+<a href="https://github.com/ldchenzee/RootSSHCarPlay/discussions"><b>💬 交流反馈</b></a>
 
 </div>
 
@@ -271,13 +276,11 @@ RootSSHCarPlay/
 │  └─ images/
 │     ├─ logo.png                   # 项目 LOGO
 │     ├─ carplay-settings-latest.png # 最新 CarPlay 设置页截图
+│     ├─ exe-main.png               # Windows 程序主界面截图
+│     ├─ exe-carplay.png            # CarPlay 一键部署页面截图
+│     ├─ exe-config.png             # 车机配置开关页面截图
+│     ├─ exe-files.png              # 文件管理页面截图
 │     └─ site/                      # 首页预览图
-├─ src/                             # 源码（仅用于查看实现）
-│  ├─ *.cs                          # C# WinForms 源码
-│  ├─ app.ico                       # 程序图标
-│  ├─ agent_server.py               # 本机 HTTP 服务
-│  ├─ rev_ssh_server.py             # 反向 SSH 隧道服务
-│  └─ protect.crproj                # ConfuserEx 保护配置示例
 └─ src/                             # 源码（仅用于查看实现）
    ├─ *.cs                          # C# WinForms 源码
    ├─ app.ico                       # 程序图标
@@ -291,6 +294,16 @@ RootSSHCarPlay/
 源码和文档用于查看实现和界面说明。可直接使用的程序通过本仓库 **Releases** 发布。
 
 **相关关键词**：车机一键 Root、车机 SSH 隧道、CarPlay 一键部署、无线 CarPlay 安装、U 盘制作车机触发盘、屏蔽 OTA 更新、车机状态监测、优化加速。
+
+---
+
+## 🌟 支持这个项目
+
+如果 RootSSHCarPlay 帮你顺利装好了 CarPlay，可以通过下面几种方式支持项目：
+
+- **点个 Star ⭐**：让更多有需要的人更容易搜到这个项目。
+- **分享给需要的朋友**：直接转发项目地址 https://github.com/ldchenzee/RootSSHCarPlay
+- **反馈问题或建议**：到 [Issues](https://github.com/ldchenzee/RootSSHCarPlay/issues) 提交问题，或到 [Discussions](https://github.com/ldchenzee/RootSSHCarPlay/discussions) 交流。
 
 ---
 
@@ -312,8 +325,8 @@ RootSSHCarPlay/
 
 <div align="center">
 
-**遇到问题？** 先看 [常见问题速查](#️-常见问题速查root--ssh--carplay)，还没解决可以 [提交 Issue](https://github.com/ldchenzee/RootSSHCarPlay/issues)
+**遇到问题？** 先看 [常见问题速查](#️-常见问题速查root--ssh--carplay)，还没解决可以 [提交 Issue](https://github.com/ldchenzee/RootSSHCarPlay/issues) 或 [加入讨论](https://github.com/ldchenzee/RootSSHCarPlay/discussions)
 
-**如果这个项目对你有帮助，点个 ⭐ Star 支持一下**
+**如果这个项目对你有帮助，点个 ⭐ Star 支持一下，也欢迎分享给需要的朋友**
 
 </div>
