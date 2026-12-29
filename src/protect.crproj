@@ -1,0 +1,14 @@
+<project outputDir=".\confused" baseDir="." xmlns="http://confuser.codeplex.com">
+  <rule pattern="true" inherit="false">
+    <protection id="anti ildasm" />
+    <protection id="constants" />
+    <protection id="ctrl flow" />
+    <protection id="ref proxy" />
+    <protection id="rename" />
+  </rule>
+  <packer id="compressor">
+    <argument name="key" value="dynamic" />
+    <argument name="compat" value="true" />
+  </packer>
+  <module path="RootSSHCarPlay.exe" />
+</project>
