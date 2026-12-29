@@ -16,6 +16,10 @@
 <img src="https://img.shields.io/badge/CarPlay-%E4%B8%80%E9%94%AE%E9%83%A8%E7%BD%B2-22C55E?style=for-the-badge" alt="CarPlay 一键部署">
 <img src="https://img.shields.io/badge/%E5%8D%B3%E5%BC%80%E5%8D%B3%E7%94%A8-%E4%B8%80%E9%94%AE%E9%83%A8%E7%BD%B2-8B5CF6?style=for-the-badge" alt="即开即用 一键部署">
 
+<br>
+
+<a href="https://ldchenzee.github.io/RootSSHCarPlay/"><b>🌐 项目官网：查看界面截图、功能说明与常见问题</b></a>
+
 </div>
 
 > [!IMPORTANT]
@@ -241,10 +245,14 @@
 ```text
 RootSSHCarPlay/
 ├─ README.md                        # 本教程
-├─ docs/
+├─ docs/                            # 项目官网（GitHub Pages）
+│  ├─ index.html                    # 中文项目主页
+│  ├─ robots.txt / sitemap.xml      # SEO 收录
+│  ├─ assets/social-preview.png     # 分享封面
 │  └─ images/
 │     ├─ logo.png                   # 项目 LOGO
-│     └─ carplay-settings-latest.png # 最新 CarPlay 设置页截图
+│     ├─ carplay-settings-latest.png # 最新 CarPlay 设置页截图
+│     └─ site/                      # 首页预览图
 ├─ src/                             # 源码（仅用于查看实现）
 │  ├─ *.cs                          # C# WinForms 源码
 │  ├─ app.ico                       # 程序图标
