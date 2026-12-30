@@ -30,7 +30,7 @@
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"RootSSHCarPlay","alternateName":"RootSSHCarPlay 车机一键部署工具","softwareVersion":"v1.0.0","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10 / 11","description":"面向 Windows 10/11 的车机一键 Root、SSH 隧道和无线 CarPlay 一键部署工具：U 盘一键制作触发盘，自动建立 SSH 连接，一键安装或更新 CarPlay，支持 CarPlay 设置、屏蔽 OTA 更新、车机状态监测与一键优化加速。","inLanguage":"zh-CN","url":"https://ldchenzee.github.io/RootSSHCarPlay/","downloadUrl":"https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay.exe","codeRepository":"https://github.com/ldchenzee/RootSSHCarPlay","releaseNotes":"https://github.com/ldchenzee/RootSSHCarPlay/releases/tag/v1.0.0","author":{"@type":"Person","name":"ldchenzee"},"offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"}}
 </script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"哪些系统版本可以直接一键部署？","acceptedAnswer":{"@type":"Answer","text":"U 盘制作支持 300.12 以下所有系统；300.12 系统请使用界面右侧黄色「300.12 系统」按钮制作 LVM 触发盘。CarPlay 一键部署如遇个别系统版本蓝牙或 Wi-Fi 异常，可使用 AI 工作模式配合调试。"}},{"@type":"Question","name":"第一次打开程序需要自己准备证书或密钥吗？","acceptedAnswer":{"@type":"Answer","text":"不需要。程序第一次启动会自动生成这台电脑自己的 SSH 密钥，连上车机后配置项会实时读取。"}},{"@type":"Question","name":"无线 CarPlay 怎么安装或更新？","acceptedAnswer":{"@type":"Answer","text":"先按步骤连上车机 SSH 通道，进入 CarPlay 部署页，点击一键安装 / 更新 CarPlay，等待提示部署完成。以后更新仍点同一个按钮，会保留当前配对状态。"}},{"@type":"Question","name":"怎么屏蔽车机 OTA 更新？","acceptedAnswer":{"@type":"Answer","text":"打开车机上的 CarPlay 设置，在高级功能里开启屏蔽 OTA 更新即可；开关状态会自动保存。"}},{"@type":"Question","name":"车机 CPU 温度、内存和磁盘占用在哪看？","acceptedAnswer":{"@type":"Answer","text":"打开车机上的 CarPlay 设置，顶部车机状态会显示 CPU、内存、磁盘使用率和温度；需要清理时点优化加速里的立即优化。"}}]}
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"哪些系统版本可以直接一键部署？","acceptedAnswer":{"@type":"Answer","text":"U 盘制作支持 300.12 以下所有系统；300.12 系统请使用界面右侧黄色「300.12 系统」按钮制作 128 MiB 整盘触发盘（实车验证 2026.26.300.12 / INFOZ x86_64），插车须 P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘，插入后等 60~120 秒再拔。CarPlay 一键部署如遇个别系统版本蓝牙或 Wi-Fi 异常，可使用 AI 工作模式配合调试。"}},{"@type":"Question","name":"第一次打开程序需要自己准备证书或密钥吗？","acceptedAnswer":{"@type":"Answer","text":"不需要。程序第一次启动会自动生成这台电脑自己的 SSH 密钥，连上车机后配置项会实时读取。"}},{"@type":"Question","name":"无线 CarPlay 怎么安装或更新？","acceptedAnswer":{"@type":"Answer","text":"先按步骤连上车机 SSH 通道，进入 CarPlay 部署页，点击一键安装 / 更新 CarPlay，等待提示部署完成。以后更新仍点同一个按钮，会保留当前配对状态。"}},{"@type":"Question","name":"怎么屏蔽车机 OTA 更新？","acceptedAnswer":{"@type":"Answer","text":"打开车机上的 CarPlay 设置，在高级功能里开启屏蔽 OTA 更新即可；开关状态会自动保存。"}},{"@type":"Question","name":"车机 CPU 温度、内存和磁盘占用在哪看？","acceptedAnswer":{"@type":"Answer","text":"打开车机上的 CarPlay 设置，顶部车机状态会显示 CPU、内存、磁盘使用率和温度；需要清理时点优化加速里的立即优化。"}}]}
 </script>
 <style>
   :root{
@@ -392,7 +392,7 @@
       <div class="alertIcon" aria-hidden="true">!</div>
       <div>
         <div class="alertTitle">重要提示 · 系统支持</div>
-        <p><b>U 盘一键制作支持 300.12 以下所有系统</b>；<b>300.12 系统</b> 请使用右侧黄色「300.12 系统」制作 LVM 触发盘。CarPlay 部署如遇个别版本异常，可用 AI 工作模式调试。</p>
+        <p><b>U 盘一键制作支持 300.12 以下所有系统</b>；<b>300.12 系统</b> 请使用右侧黄色「300.12 系统」制作 128 MiB 整盘触发盘（实车验证 2026.26.300.12 / INFOZ x86_64）。300.12 插盘须 <b>P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘</b>，插入后等 <b>60~120 秒</b>再拔。CarPlay 部署如遇个别版本异常，可用 AI 工作模式调试。</p>
       </div>
     </div>
 
@@ -414,7 +414,7 @@
 <main class="wrap main">
 
   <div class="stats" aria-label="核心数据">
-    <div class="stat"><b>3~5 秒</b><span>插 U 盘拉起 SSH</span></div>
+    <div class="stat"><b>3~5 / 60~120 秒</b><span>插 U 盘拉起 SSH（按系统）</span></div>
     <div class="stat"><b>1 个按钮</b><span>一键安装 / 更新 CarPlay</span></div>
     <div class="stat"><b>10 项</b><span>高级功能开关</span></div>
     <div class="stat"><b>3 项</b><span>车机状态实时监测</span></div>
@@ -427,7 +427,7 @@
     <div class="grid2">
       <div class="feature">
         <div class="ico cyan" aria-hidden="true">🔌</div>
-        <div><h3>U 盘一键制作（双方案）</h3><p><b>300.12 以下所有系统</b> 使用绿色按钮，只写 U 盘末扇区；<b>300.12 系统</b> 使用黄色按钮，整盘写入 128 MiB LVM 触发盘；两套方案并排显示，自动校验。</p></div>
+        <div><h3>U 盘一键制作（双方案）</h3><p><b>300.12 以下所有系统</b> 使用绿色按钮，只写 U 盘末扇区；<b>300.12 系统</b> 使用黄色按钮，整盘写入 128 MiB 触发盘并逐字节回读校验；两套方案并排显示，按钮上直接写明适用系统。</p></div>
       </div>
       <div class="feature">
         <div class="ico" aria-hidden="true">🔑</div>
@@ -479,14 +479,14 @@
     <p class="secSub">Windows 端程序把 U 盘制作、车机配置、文件管理和 CarPlay 部署都放在同一套界面里，下面是程序实际运行截图：</p>
     <div class="exeGallery">
       <figure class="exeShot">
-        <a href="images/exe-main.png" target="_blank" rel="noopener" aria-label="查看 EXE 主界面高清大图">
-          <img src="images/exe-main.png?2" width="1462" height="1166" loading="lazy" alt="RootSSHCarPlay EXE 主界面：U 盘 / SSH 通道、300.12 以下所有系统与 300.12 两种制作按钮">
+        <a href="images/exe-main.png?3" target="_blank" rel="noopener" aria-label="查看 EXE 主界面高清大图">
+          <img src="images/exe-main.png?3" width="1462" height="1166" loading="lazy" alt="RootSSHCarPlay EXE 主界面：U 盘 / SSH 通道、300.12 以下所有系统与 300.12 两种制作按钮">
         </a>
         <figcaption><b>主界面 · U 盘 / SSH 通道</b><span>300.12 以下所有系统与 300.12 两种制作按钮并排，查看电脑网络、U 盘状态和后台服务</span></figcaption>
       </figure>
       <figure class="exeShot">
-        <a href="images/exe-carplay.png?2" target="_blank" rel="noopener" aria-label="查看 CarPlay 一键部署界面高清大图">
-          <img src="images/exe-carplay.png?2" width="976" height="779" loading="lazy" alt="RootSSHCarPlay EXE CarPlay 一键部署页面：三步使用说明、一键安装 / 更新 CarPlay 按钮和部署进度">
+        <a href="images/exe-carplay.png?3" target="_blank" rel="noopener" aria-label="查看 CarPlay 一键部署界面高清大图">
+          <img src="images/exe-carplay.png?3" width="976" height="779" loading="lazy" alt="RootSSHCarPlay EXE CarPlay 一键部署页面：三步使用说明、一键安装 / 更新 CarPlay 按钮和部署进度">
         </a>
         <figcaption><b>CarPlay 一键部署</b><span>三步操作说明，点绿色按钮一键安装或更新 CarPlay，进度和结果实时显示</span></figcaption>
       </figure>
@@ -517,12 +517,12 @@
         <tbody>
           <tr>
             <td class="step" data-label="步骤">1️⃣ 做 U 盘</td>
-            <td data-label="你要做什么">插上 U 盘：<b>300.12 以下所有系统</b> 点左侧绿色「300.12 以下所有系统」；<b>300.12 系统</b> 点右侧黄色「300.12 系统」</td>
+            <td data-label="你要做什么">插上 U 盘：<b>300.12 以下所有系统</b> 点左侧绿色「300.12 以下所有系统」；<b>300.12 系统</b> 点右侧黄色「300.12 系统」（整盘写 128 MiB）</td>
             <td class="okcell" data-label="看到什么算成功">弹窗提示「U 盘制作完成并校验通过」</td>
           </tr>
           <tr>
             <td class="step" data-label="步骤">2️⃣ 连车机</td>
-            <td data-label="你要做什么">把 U 盘插到车机 USB 口，等 3~5 秒后拔掉</td>
+            <td data-label="你要做什么"><b>300.12 以下</b>：插车等 3~5 秒拔掉；<b>300.12 系统</b>：P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘，插 60~120 秒再拔</td>
             <td class="okcell" data-label="看到什么算成功">电脑顶部显示「车机隧道 2200：已连通」</td>
           </tr>
           <tr>
@@ -562,7 +562,7 @@
       </div>
       <div class="hashBox">
         <span class="hashLabel">SHA-256</span>
-        <code id="sha256">EC69C367BE1F4CFBDB1933746994EFCB19FD79B9CBFDC69F8419297CC1139B2E</code>
+        <code id="sha256">1240CF4E5AF663570796E0423658DA2DCFA1F5FAB2E6086F5DABC956471B9CE3</code>
         <button class="copyBtn" type="button" id="copyHash">复制</button>
       </div>
       <p class="cmd">下载后可以用命令核对：<code>certutil -hashfile RootSSHCarPlay.exe SHA256</code></p>
@@ -581,7 +581,7 @@
       </div>
       <div class="prep">
         <span class="chk" aria-hidden="true">✓</span>
-        <div><h3>一个专用普通 U 盘</h3><p>容量 300MB 以上，里面不要放重要资料；制作前先备份。如果 U 盘末尾没有预留空间，程序会提示清空整块 U 盘重做。</p></div>
+        <div><h3>一个专用普通 U 盘</h3><p>300.12 以下系统只要 U 盘容量够用即可；300.12 系统要求 <b>512 字节扇区、实际容量至少 128 MiB（134,217,728 字节）</b>，建议使用专用 <b>8GB 普通 U 盘</b>。里面不要放重要资料，制作前先备份。</p></div>
       </div>
       <div class="prep">
         <span class="chk" aria-hidden="true">✓</span>
@@ -614,7 +614,7 @@
       </div>
       <div class="step">
         <div class="stepTop"><span class="stepNo">2</span><h3>第二步：做 U 盘并连上车机</h3></div>
-        <p>插上 U 盘，进入「① U 盘 / SSH 通道」页，按车机系统点对应大按钮：<b>300.12 以下所有系统</b> 点绿色「300.12 以下所有系统」；<b>300.12 系统</b> 点黄色「300.12 系统」。制作完成后拔下 U 盘，插到车机 USB 口，心里数 3~5 秒后拔掉。</p>
+        <p>插上 U 盘，进入「① U 盘 / SSH 通道」页，按车机系统点对应大按钮：<b>300.12 以下所有系统</b> 点绿色「300.12 以下所有系统」，插车 3~5 秒拔掉；<b>300.12 系统</b> 点黄色「300.12 系统」（整盘写 128 MiB，实际容量须 ≥128 MiB），插车须 <b>P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘（拔掉记录仪盘 / USB Hub）</b>，插入后等 <b>60~120 秒</b>再拔掉。</p>
         <div class="okLine">看到什么算成功：弹窗提示「U 盘制作完成并校验通过」，车机插拔后电脑顶部显示「车机隧道 2200：已连通」。</div>
       </div>
       <div class="step">
@@ -628,7 +628,14 @@
         <div class="okLine">看到什么算成功：显示 CarPlay 画面，连接正常即可使用。</div>
       </div>
     </div>
-    <div class="note"><b>记住两个规矩：</b>① 车机重启后，把同一个 U 盘插到车机 3~5 秒再拔掉，CarPlay、蓝牙、热点会自动恢复；② 换了电脑或 Wi-Fi / 热点，回到「① U 盘 / SSH 通道」页，插着 U 盘重新点一次对应系统的制作按钮。</div>
+    <div class="note"><b>记住两个规矩：</b>① 车机重启后，同一个 U 盘再插一次：<b>300.12 以下</b> 插 3~5 秒拔掉；<b>300.12</b> 按 P 档、车辆静止、屏幕点亮并完全唤醒、只插一块 U 盘，插 60~120 秒再拔，CarPlay、蓝牙、热点会自动恢复；② 换了电脑或 Wi-Fi / 热点，回到「① U 盘 / SSH 通道」页，插着 U 盘重新点一次对应系统的制作按钮。</div>
+    <div class="note warn"><b>300.12 系统专用说明（参考实车整理版）：</b><br>
+      · 实车验证环境：<b>2026.26.300.12 / INFOZ x86_64</b>；其他版本、车型或 U 盘以实车结果为准。<br>
+      · 写入内容：整盘 128 MiB（LBA0 300.12 LVM 加载器 + LBA 131072 本机 SSH root 代理，替代整理版的 <code>plaidbox_stage2.sh</code>），插车触发 root 后直接建 SSH，不需要再写第二张 PlaidBox 安装盘。<br>
+      · U 盘要求：<b>512 字节扇区、实际容量 ≥128 MiB（134,217,728 字节）</b>，建议 <b>8GB 普通 U 盘</b>；整盘覆盖，原数据全清空。制作后 Windows 若提示“需要格式化”，<b>不要格式化</b>，直接插车。<br>
+      · 插车条件：<b>P 档、车辆静止、车机屏幕点亮并完全唤醒</b>；只保留这一块 USB 存储（拔掉行车记录仪 U 盘，最好摘掉 USB Hub，直插车机 USB 口）；插入后等 <b>60~120 秒</b>再拔（工具检测到 SSH 可提前）。<br>
+      · 复查：点「300.12 盘检查」可识别 SSH 加载器/代理、官方 <code>B_66030_v3</code> marker（<code>MARKER-7f3a9</code> / <code>uid=0(root)</code>）以及 PlaidBox 第二阶段安装日志（LBA 262144）和退出码（LBA 262272）。<br>
+      · 没连通：确认完全唤醒、只插一块盘、P 档；换 USB 口或重插一次；仍失败可用整理版的 <code>B_66030_v3.img</code> + <code>plaidbox_install_usb.img</code> 两阶段流程验证。</div>
     <div class="note"><b>安装提示：</b>如果弹出「部分完成」，等 30 秒后点「检查运行状态」；还不正常就再点一次「一键安装 / 更新 CarPlay」。如果弹出「安装未完成」，看弹窗提示，可点「检查运行状态」确认，或再点一次重试。</div>
   </section>
 
@@ -685,9 +692,13 @@
     <div class="secHead"><span class="em">🛠️</span><h2>常见问题速查（Root / SSH / CarPlay）</h2></div>
     <p class="secSub">Root、SSH、CarPlay 安装与车机设置中最常遇到的问题，点一下展开答案。</p>
 
-    <details class="faq" open>
+    <details class="faq">
+      <summary>300.12 系统插盘后多久拔？要满足哪些条件？</summary>
+      <div class="ans">参考实车整理版：插入后等 <b>60~120 秒</b>再拔（工具检测到 SSH 已连通可提前）。插盘时应挂 <b>P 档、车辆静止、车机屏幕点亮并完全唤醒</b>，车机上只保留这一块 USB 存储：拔掉行车记录仪 U 盘，最好摘掉 USB Hub，直插车机 USB 口。U 盘必须是 512 字节扇区、实际容量 ≥128 MiB，建议用 8GB 普通 U 盘。点「300.12 盘检查」可看 SSH 加载器/代理、官方 marker（<code>MARKER-7f3a9</code> / <code>uid=0(root)</code>）以及 PlaidBox 第二阶段日志和退出码。</div>
+    </details>
+    <details class="faq">
       <summary>哪些系统版本可以直接一键部署？</summary>
-      <div class="ans"><b>U 盘制作支持 300.12 以下所有系统</b>；<b>300.12 系统</b> 请使用界面右侧黄色「300.12 系统」按钮制作 LVM 触发盘。CarPlay 一键部署如遇个别系统版本蓝牙或 Wi-Fi 异常，可使用 <b>AI 工作模式</b> 配合调试。</div>
+      <div class="ans"><b>U 盘制作支持 300.12 以下所有系统</b>；<b>300.12 系统</b> 请使用界面右侧黄色「300.12 系统」按钮制作 128 MiB 整盘触发盘（实车验证 2026.26.300.12 / INFOZ x86_64）。300.12 插车须 P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘，插入后等 60~120 秒再拔。CarPlay 一键部署如遇个别系统版本蓝牙或 Wi-Fi 异常，可使用 <b>AI 工作模式</b> 配合调试。</div>
     </details>
     <details class="faq">
       <summary>第一次打开程序需要自己准备证书或密钥吗？</summary>
@@ -711,7 +722,7 @@
     </details>
     <details class="faq">
       <summary>顶部一直不显示「车机隧道 2200：已连通」？</summary>
-      <div class="ans">先确认电脑和车机在同一个 Wi-Fi / 热点；再把做好的 U 盘插到车机 3~5 秒后拔掉；如果换过网络或电脑 IP 变了，回到「① U 盘 / SSH 通道」页重新点对应系统的制作按钮。</div>
+      <div class="ans">先确认电脑和车机在同一个 Wi-Fi / 热点；<b>300.12 以下</b>把做好的 U 盘插到车机 3~5 秒后拔掉；<b>300.12</b> 确认 P 档、车辆静止、屏幕点亮并完全唤醒、拔掉记录仪盘/Hub、只插这一块 U 盘，插入后等 60~120 秒再拔；如果换过网络或电脑 IP 变了，回到「① U 盘 / SSH 通道」页重新点对应系统的制作按钮；还不行用「300.12 盘检查」看 marker/日志。</div>
     </details>
     <details class="faq">
       <summary>安装时提示「还没连上车机」或「部分完成」？</summary>
@@ -719,7 +730,7 @@
     </details>
     <details class="faq">
       <summary>车机重启后 CarPlay 没出现，或换了电脑 / Wi-Fi 连不上？</summary>
-      <div class="ans">车机重启后，把同一个 U 盘插到车机 3~5 秒再拔掉，CarPlay、蓝牙、热点会自动恢复。换电脑或换 Wi-Fi 后电脑 IP 变了，需要回到「① U 盘 / SSH 通道」页，插着 U 盘重新点一次对应系统的制作按钮。</div>
+      <div class="ans">车机重启后，把同一个 U 盘再插一次：<b>300.12 以下</b>插到车机 3~5 秒再拔掉；<b>300.12</b> 按 P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘，插 60~120 秒再拔，CarPlay、蓝牙、热点会自动恢复。换电脑或换 Wi-Fi 后电脑 IP 变了，需要回到「① U 盘 / SSH 通道」页，插着 U 盘重新点一次对应系统的制作按钮。</div>
     </details>
     <details class="faq">
       <summary>车机上 CarPlay 连不上或总是断？</summary>
@@ -733,7 +744,8 @@
     <p class="secSub">开始操作前请先看完下面几条。</p>
     <ol class="tips">
       <li><b>仅供学习交流：</b>本项目及公开源码仅用于个人学习、技术研究和技术交流，请勿用于商业用途、违法用途或未经授权的车辆改装。</li>
-      <li><b>用闲置 U 盘：</b><b>300.12 以下所有系统</b> 一般只改 U 盘末尾的一个扇区，不会动原有文件；<b>300.12 系统</b> 会整盘覆盖为 128 MiB，U 盘原有文件全部清空。操作前先备份里面的资料。</li>
+      <li><b>用闲置 U 盘：</b><b>300.12 以下所有系统</b> 一般只改 U 盘末尾的一个扇区，不会动原有文件；<b>300.12 系统</b> 会整盘覆盖为 128 MiB（实际容量须 ≥128 MiB，建议专用 8GB 普通 U 盘），U 盘原有文件全部清空，制作后提示“需要格式化”不要格式化。操作前先备份里面的资料。</li>
+      <li><b>300.12 插车条件：</b>P 档、车辆静止、车机屏幕点亮并完全唤醒；插盘时只保留这一块 USB 存储（拔掉行车记录仪 U 盘，最好摘掉 USB Hub，直插车机 USB 口）；插入后等 60~120 秒再拔（工具检测到 SSH 可提前）。</li>
       <li><b>自行评估风险：</b>Root、修改系统配置、安装 CarPlay、修改蓝牙 / 热点 / 系统开关等操作，均可能影响车辆原有功能；请提前备份重要数据。</li>
       <li><b>安全驾驶：</b>涉及行车安全的功能（包括但不限于行车中观看视频、行车个性喇叭、屏蔽 OTA 更新等）请谨慎开启并遵守当地法律法规；驾驶过程中请勿操作或观看屏幕。</li>
       <li><b>第三方无关联：</b>本项目为独立项目，与任何车辆厂商、系统厂商或第三方品牌均无关联、合作或授权关系；可直接使用的程序仅通过本仓库 Releases 发布，请从官方页面下载。</li>
@@ -751,7 +763,7 @@
       <a href="https://github.com/ldchenzee/RootSSHCarPlay/stargazers" target="_blank" rel="noopener">⭐ 点个 Star</a>
       <a href="#top">回到顶部 ↑</a>
     </div>
-    <div><b>RootSSHCarPlay</b> · 车机一键 Root / SSH 隧道 / CarPlay 一键部署工具 · 本页最后更新 2026-12-29</div>
+    <div><b>RootSSHCarPlay</b> · 车机一键 Root / SSH 隧道 / CarPlay 一键部署工具 · 本页最后更新 2026-12-30</div>
     <div class="kw">相关关键词：车机一键 Root、车机 SSH 隧道、CarPlay 一键部署、无线 CarPlay 安装、U 盘制作车机触发盘、车机 CarPlay 设置、屏蔽 OTA 更新、车机状态监测、优化加速。</div>
   </footer>
 </main>
