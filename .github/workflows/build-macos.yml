@@ -19,16 +19,8 @@ concurrency:
 
 jobs:
   build:
-    name: Build macOS (${{ matrix.arch }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15
-            arch: arm64
-          - runner: macos-15-intel
-            arch: intel
-    runs-on: ${{ matrix.runner }}
+    name: Build macOS universal
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
@@ -50,6 +42,21 @@ jobs:
           set -o pipefail
           python3 .github/scripts/prepare_macos_build.py upstream carplay_payload.tar.gz 2>&1 | tee "$GITHUB_WORKSPACE/prepare.log"
 
+      - name: Use universal2 Python dependencies
+        run: |
+          set -e
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('upstream/mac/build.sh')
+          t = p.read_text(encoding='utf-8')
+          old = '.venv/bin/pip install -q --target "$SCRIPTS/_vendor" asyncssh==2.23.0 cryptography==44.0.0'
+          new = '.venv/bin/pip install -q --only-binary=:all: --no-deps --target "$SCRIPTS/_vendor" asyncssh==2.23.0 cryptography==44.0.0 typing_extensions==4.12.2'
+          if old not in t:
+              raise SystemExit('build.sh pip line not found')
+          p.write_text(t.replace(old, new), encoding='utf-8')
+          print('patched pip line for universal2 deps')
+          PY
+
       - name: Build universal app
         run: |
           set -o pipefail
@@ -63,18 +70,18 @@ jobs:
         run: |
           set -e
           cd upstream/mac
-          ARCH="${{ matrix.arch }}"
           rm -rf "$GITHUB_WORKSPACE/dist" "$GITHUB_WORKSPACE/dmg-src"
           mkdir -p "$GITHUB_WORKSPACE/dist" "$GITHUB_WORKSPACE/dmg-src"
           cp -R app/RootSSH.app "$GITHUB_WORKSPACE/dmg-src/RootSSHCarPlay.app"
-          hdiutil create -volname "RootSSHCarPlay" -srcfolder "$GITHUB_WORKSPACE/dmg-src" -ov -format UDZO "$GITHUB_WORKSPACE/dist/RootSSHCarPlay-macOS-$ARCH.dmg"
-          ditto -c -k --sequesterRsrc --keepParent "$GITHUB_WORKSPACE/dmg-src/RootSSHCarPlay.app" "$GITHUB_WORKSPACE/dist/RootSSHCarPlay-macOS-$ARCH.zip"
+          hdiutil create -volname "RootSSHCarPlay" -srcfolder "$GITHUB_WORKSPACE/dmg-src" -ov -format UDZO "$GITHUB_WORKSPACE/dist/RootSSHCarPlay-macOS.dmg"
+          ditto -c -k --sequesterRsrc --keepParent "$GITHUB_WORKSPACE/dmg-src/RootSSHCarPlay.app" "$GITHUB_WORKSPACE/dist/RootSSHCarPlay-macOS.zip"
           ls -lh "$GITHUB_WORKSPACE/dist"
 
-      - name: Verify no embedded private keys
+      - name: Verify app package
         run: |
           set -e
-          SCRIPTS="$GITHUB_WORKSPACE/dmg-src/RootSSHCarPlay.app/Contents/Resources/scripts"
+          APP="$GITHUB_WORKSPACE/dmg-src/RootSSHCarPlay.app"
+          SCRIPTS="$APP/Contents/Resources/scripts"
           if grep -R --exclude-dir=_vendor -q "BEGIN OPENSSH PRIVATE KEY" "$SCRIPTS"; then
             echo "ERROR: embedded private key found"
             grep -R --exclude-dir=_vendor -l "BEGIN OPENSSH PRIVATE KEY" "$SCRIPTS" || true
@@ -85,51 +92,14 @@ jobs:
             ls -la "$SCRIPTS/ssh" || true
             exit 1
           fi
-          echo "OK: no private keys embedded; ssh dir is clean"
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: macos-${{ matrix.arch }}
-          path: dist/RootSSHCarPlay-macOS-${{ matrix.arch }}.*
-          if-no-files-found: error
-
-      - name: Publish build error log
-        if: failure()
-        run: |
-          set +e
-          ARCH="${{ matrix.arch }}"
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git checkout -B "ci-log-$ARCH"
-          {
-            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-            echo "arch: $ARCH"
-            echo "=== prepare.log ==="
-            [ -f "$GITHUB_WORKSPACE/prepare.log" ] && tail -n 400 "$GITHUB_WORKSPACE/prepare.log"
-            echo "=== build.log ==="
-            [ -f "$GITHUB_WORKSPACE/build.log" ] && tail -n 600 "$GITHUB_WORKSPACE/build.log"
-          } > ci-error.txt
-          git add -f ci-error.txt
-          git commit -m "ci error log ($ARCH)"
-          git push -f origin "HEAD:ci-log-$ARCH"
-
-  publish:
-    name: Publish Release assets
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Download macOS artifacts
-        uses: actions/download-artifact@v4
-        with:
-          pattern: macos-*
-          path: dist
-          merge-multiple: true
-
-      - name: List release files
-        run: ls -lh dist
+          PYTHONPATH="$SCRIPTS/_vendor" python3 -c "import asyncssh, cryptography; print('python deps ok:', asyncssh.__version__, cryptography.__version__)"
+          CRYPTO_SO="$SCRIPTS/_vendor/cryptography/hazmat/bindings/_rust.abi3.so"
+          ARCHS="$(lipo -archs "$CRYPTO_SO")"
+          echo "cryptography archs: $ARCHS"
+          echo "$ARCHS" | grep -q "x86_64"
+          echo "$ARCHS" | grep -q "arm64"
+          lipo -archs "$APP/Contents/MacOS/RootSSH"
+          echo "OK: universal app, no private keys embedded, ssh dir clean"
 
       - name: Publish to GitHub Release
         uses: softprops/action-gh-release@v2
@@ -138,8 +108,24 @@ jobs:
           name: RootSSHCarPlay 一键部署工具
           body_path: .github/release-body.md
           files: |
-            dist/RootSSHCarPlay-macOS-arm64.dmg
-            dist/RootSSHCarPlay-macOS-arm64.zip
-            dist/RootSSHCarPlay-macOS-intel.dmg
-            dist/RootSSHCarPlay-macOS-intel.zip
+            dist/RootSSHCarPlay-macOS.dmg
+            dist/RootSSHCarPlay-macOS.zip
           overwrite_files: true
+
+      - name: Publish build error log
+        if: failure()
+        run: |
+          set +e
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -B ci-log-macos
+          {
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "=== prepare.log ==="
+            [ -f "$GITHUB_WORKSPACE/prepare.log" ] && tail -n 400 "$GITHUB_WORKSPACE/prepare.log"
+            echo "=== build.log ==="
+            [ -f "$GITHUB_WORKSPACE/build.log" ] && tail -n 600 "$GITHUB_WORKSPACE/build.log"
+          } > ci-error.txt
+          git add -f ci-error.txt
+          git commit -m "ci error log (macOS)"
+          git push -f origin "HEAD:ci-log-macos"

@@ -4,7 +4,7 @@
 
 **车机一键 Root · SSH 隧道 · CarPlay 一键部署 · 双方案 U 盘制作 · Windows / macOS**
 
-[⬇️ 下载 Windows 版](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay.exe) ｜ [⬇️ macOS Apple 芯片版](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay-macOS-arm64.dmg) ｜ [⬇️ macOS Intel 版](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay-macOS-intel.dmg) ｜ [🌐 项目官网](https://ldchenzee.github.io/RootSSHCarPlay/) ｜ [📖 使用教程](https://github.com/ldchenzee/RootSSHCarPlay#readme)
+[⬇️ 下载 Windows 版](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay.exe) ｜ [⬇️ 下载 macOS 版（通用）](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay-macOS.dmg) ｜ [🌐 项目官网](https://ldchenzee.github.io/RootSSHCarPlay/) ｜ [📖 使用教程](https://github.com/ldchenzee/RootSSHCarPlay#readme)
 
 </div>
 
@@ -12,7 +12,7 @@
 
 ## 🆕 本次更新重点
 
-- **新增 macOS 版（Apple 芯片 / Intel 双版本）**：支持 U 盘 / SSH 通道（300.12 以下所有系统 + 300.12 LVM 触发盘）、**CarPlay 一键部署 / 更新**、车机配置开关、自定义命令、文件管理、AI 帮改、车机补丁；CarPlay 安装包已内置，可离线部署。首次启动会自动生成这台电脑自己的 SSH 密钥，不内置任何私钥和车辆配置。
+- **新增 macOS 通用版（Apple 芯片 / Intel 均可运行）**：支持 U 盘 / SSH 通道（300.12 以下所有系统 + 300.12 LVM 触发盘）、**CarPlay 一键部署 / 更新**、车机配置开关、自定义命令、文件管理、AI 帮改、车机补丁；CarPlay 安装包已内置，可离线部署。首次启动会自动生成这台电脑自己的 SSH 密钥，不内置任何私钥和车辆配置。
 - **macOS 版首次打开提示**：安装包为本地签名，未上架 App Store；首次打开若提示“无法验证开发者”，请右键 `RootSSHCarPlay.app` → **打开**，或到「系统设置 → 隐私与安全性」点 **仍要打开**。写 U 盘时会请求管理员密码，属正常提权。
 - **U 盘一键制作支持 300.12 以下所有系统**：绿色按钮「300.12 以下所有系统 / 制作 U 盘并启动 SSH」适用于 300.12 以下所有车机系统，只写 U 盘末尾扇区，不动盘内原有文件。
 - **新增 300.12 系统 LVM 触发盘制作**：黄色按钮「300.12 系统 / 制作 LVM 触发盘（整盘写）」适用于 300.12 系统，整盘写入 128 MiB 触发盘并自动校验。
@@ -54,8 +54,7 @@ certutil -hashfile RootSSHCarPlay.exe SHA256
 
 **macOS 版**
 
-- **Apple 芯片（M1 / M2 / M3 / M4）**：下载 **`RootSSHCarPlay-macOS-arm64.dmg`**（备选 `RootSSHCarPlay-macOS-arm64.zip`）
-- **Intel 芯片**：下载 **`RootSSHCarPlay-macOS-intel.dmg`**（备选 `RootSSHCarPlay-macOS-intel.zip`）
+- 下载附件：**`RootSSHCarPlay-macOS.dmg`**（通用版，Apple 芯片和 Intel 芯片均可用；备选 `RootSSHCarPlay-macOS.zip`）
 - 系统要求：macOS 13.0 或更高版本
 - 使用方法：打开 DMG，把 `RootSSHCarPlay.app` 拖到「应用程序」；首次打开如提示无法验证开发者，右键 App → **打开**。同样首次启动自动生成本机独立 SSH 密钥，不内置任何私钥。
 
