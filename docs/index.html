@@ -633,7 +633,7 @@
       · 实车验证环境：<b>2026.26.300.12 / INFOZ x86_64</b>；其他版本、车型或 U 盘以实车结果为准。<br>
       · 写入内容：整盘 128 MiB（LBA0 300.12 LVM 加载器 + LBA 131072 本机 SSH root 代理，替代整理版的 <code>plaidbox_stage2.sh</code>），插车触发 root 后直接建 SSH，不需要再写第二张 PlaidBox 安装盘。<br>
       · U 盘要求：<b>512 字节扇区、实际容量 ≥128 MiB（134,217,728 字节）</b>，建议 <b>8GB 普通 U 盘</b>；整盘覆盖，原数据全清空。本工具会自己整盘写入并逐字节回读校验，不需要再用 Rufus / balenaEtcher 二次写盘。制作后 Windows 若提示“需要格式化”，点 <b>取消</b>，<b>不要格式化，也不要运行 chkdsk</b>，直接插车。<br>
-      · 插车条件：<b>P 档、车辆静止、车机屏幕点亮并完全唤醒</b>；只保留这一块 USB 存储（拔掉行车记录仪 U 盘，最好摘掉 USB Hub，直插车机 USB 口）；插入后等 <b>5～10 秒</b>再拔（工具检测到 SSH 已连通可提前）。原整理版 PDF 的 60～120 秒是给 <code>B_66030_v3.img</code> 两阶段流程检查 marker 用的，本工具直接带 SSH 代理的触发盘不需要等那么久。<br>
+      · 插车条件：<b>P 档、车辆静止、车机屏幕点亮并完全唤醒</b>；只保留这一块 USB 存储（拔掉行车记录仪 U 盘，最好摘掉 USB Hub，直插车机 USB 口）；插入后等 <b>5～10 秒</b>再拔（工具检测到 SSH 已连通可提前）。<br>
       · 复查：点「300.12 盘检查」可识别 SSH 加载器/代理、官方 <code>B_66030_v3</code> marker（<code>MARKER-7f3a9</code> / <code>uid=0(root)</code>）以及 PlaidBox 第二阶段安装日志（LBA 262144）和退出码（LBA 262272）。<br>
       · 没连通：确认完全唤醒、只插一块盘、P 档；换 USB 口或重插一次；仍失败可用整理版的 <code>B_66030_v3.img</code> + <code>plaidbox_install_usb.img</code> 两阶段流程验证。</div>
     <div class="note"><b>安装提示：</b>如果弹出「部分完成」，等 30 秒后点「检查运行状态」；还不正常就再点一次「一键安装 / 更新 CarPlay」。如果弹出「安装未完成」，看弹窗提示，可点「检查运行状态」确认，或再点一次重试。</div>
@@ -694,7 +694,7 @@
 
     <details class="faq">
       <summary>300.12 系统插盘后多久拔？要满足哪些条件？</summary>
-      <div class="ans">本工具 300.12 触发盘插盘后等 <b>5～10 秒</b>再拔即可（工具检测到 SSH 已连通可提前）；原 PDF 的 60～120 秒只是给 B_66030_v3.img 两阶段流程检查 marker 用的。插盘时应挂 <b>P 档、车辆静止、车机屏幕点亮并完全唤醒</b>，车机上只保留这一块 USB 存储：拔掉行车记录仪 U 盘，最好摘掉 USB Hub，直插车机 USB 口。U 盘必须是 512 字节扇区、实际容量 ≥128 MiB，建议用 8GB 普通 U 盘。点「300.12 盘检查」可看 SSH 加载器/代理、官方 marker（<code>MARKER-7f3a9</code> / <code>uid=0(root)</code>）以及 PlaidBox 第二阶段日志和退出码。</div>
+      <div class="ans">本工具 300.12 触发盘插盘后等 <b>5～10 秒</b>再拔即可（工具检测到 SSH 已连通可提前）。插盘时应挂 <b>P 档、车辆静止、车机屏幕点亮并完全唤醒</b>，车机上只保留这一块 USB 存储：拔掉行车记录仪 U 盘，最好摘掉 USB Hub，直插车机 USB 口。U 盘必须是 512 字节扇区、实际容量 ≥128 MiB，建议用 8GB 普通 U 盘。点「300.12 盘检查」可看 SSH 加载器/代理、官方 marker（<code>MARKER-7f3a9</code> / <code>uid=0(root)</code>）以及 PlaidBox 第二阶段日志和退出码。</div>
     </details>
     <details class="faq">
       <summary>车机配置开关不同系统版本通用吗？</summary>
