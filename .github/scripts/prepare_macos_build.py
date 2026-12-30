@@ -193,6 +193,12 @@ def main():
         '.venv/bin/pip install -q --target "$SCRIPTS/_vendor" asyncssh==2.23.0 cryptography==44.0.0',
         "build.sh 固定跨架构 Python 依赖版本",
     )
+    replace_once(
+        build,
+        'cp app/Info.plist "$APP/Contents/Info.plist"',
+        'cp app/RootSSH/Info.plist "$APP/Contents/Info.plist"',
+        "build.sh 修正 Info.plist 路径",
+    )
 
     # ---------- 6. 去掉模板里的作者密钥，改为占位符 + 运行时每机生成 ----------
     ssh_dir = mac / "ssh"
