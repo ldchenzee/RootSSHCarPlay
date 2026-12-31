@@ -7,6 +7,7 @@ on:
       - '.github/workflows/build-macos.yml'
       - '.github/scripts/prepare_macos_build.py'
       - '.github/macos/**'
+      - '.github/carplay_payload.tar.gz'
       - '.github/release-body.md'
   workflow_dispatch:
 
@@ -31,16 +32,16 @@ jobs:
           tar -xzf upstream.tar.gz
           mv tesla-rootssh-1.1.6 upstream
 
-      - name: Fetch CarPlay payload
+      - name: Verify CarPlay payload
         run: |
           set -e
-          curl -fL --retry 5 --retry-delay 3 -o carplay_payload.tar.gz 'https://aka.doubaocdn.com/s/UethPwOpbI'
-          echo "2929c1d33f1b2035426fc5bb47701e779e29ed46878812c45a5daecd06096c31  carplay_payload.tar.gz" | shasum -a 256 -c -
+          test -f .github/carplay_payload.tar.gz
+          echo "2929c1d33f1b2035426fc5bb47701e779e29ed46878812c45a5daecd06096c31  .github/carplay_payload.tar.gz" | shasum -a 256 -c -
 
       - name: Prepare patched macOS project
         run: |
           set -o pipefail
-          python3 .github/scripts/prepare_macos_build.py upstream carplay_payload.tar.gz 2>&1 | tee "$GITHUB_WORKSPACE/prepare.log"
+          python3 .github/scripts/prepare_macos_build.py upstream .github/carplay_payload.tar.gz 2>&1 | tee "$GITHUB_WORKSPACE/prepare.log"
 
       - name: Use universal2 Python dependencies
         run: |
