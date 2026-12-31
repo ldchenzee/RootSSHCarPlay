@@ -10,6 +10,7 @@
 import hashlib
 import os
 import pathlib
+import re
 import shutil
 import sys
 
@@ -37,6 +38,17 @@ def replace_once(path, old, new, label=""):
     write_text(path, txt.replace(old, new, 1))
 
 
+def replace_between(path, start, end, new, label=""):
+    txt = read_text(path)
+    i = txt.find(start)
+    if i < 0:
+        raise SystemExit("找不到起始内容：%s\n%s" % (path, label or start[:120]))
+    j = txt.find(end, i)
+    if j < 0:
+        raise SystemExit("找不到结束内容：%s\n%s" % (path, label or end[:120]))
+    write_text(path, txt[:i] + new + txt[j:])
+
+
 def main():
     if len(sys.argv) < 3:
         raise SystemExit("用法: prepare_macos_build.py <上游解压目录> <carplay_payload.tar.gz>")
@@ -57,6 +69,21 @@ def main():
     shutil.copy2(MACOS_SRC / "CarPlayView.swift", mac / "app" / "RootSSH" / "CarPlayView.swift")
     shutil.copy2(MACOS_SRC / "carplay.py", mac / "carplay.py")
     os.chmod(mac / "carplay.py", 0o755)
+
+    # 放入支持 AMD / Atom 双模式的 lvm_usb.py 与 Atom 资源
+    lvm_py = MACOS_SRC / "lvm_usb.py"
+    if not lvm_py.is_file():
+        raise SystemExit("找不到 macOS lvm_usb.py：%s" % lvm_py)
+    shutil.copy2(lvm_py, mac / "lvm_usb.py")
+    os.chmod(mac / "lvm_usb.py", 0o755)
+    atom_dir = mac / "lvm"
+    atom_dir.mkdir(parents=True, exist_ok=True)
+    for name in ("atom_base.img.gz", "atom_loader.sh", "atom_agent.sh"):
+        src = MACOS_SRC / "atom" / name
+        if not src.is_file():
+            raise SystemExit("找不到 Atom 资源：%s" % src)
+        shutil.copy2(src, atom_dir / name)
+    print("[prepare] lvm_usb.py + Atom resources ok")
 
     # ---------- 3. 图标 + Info.plist ----------
     icon_src = root / "assets" / "mac-AppIcon.icns"
@@ -167,6 +194,237 @@ def main():
         "ContentView 增加 CarPlayView",
     )
 
+    # ---------- 4b. 300.12 AMD / Atom 双模式 ----------
+    replace_between(
+        main_swift,
+        "    // MARK: 300.12（LVM 触发链，整盘 128 MiB，会清空 U 盘）\n",
+        "    func inspectLVM() async {",
+        '''    // MARK: 300.12（AMD / Atom 双模式触发链，整盘 128 MiB，会清空 U 盘）
+    /// ① 用当前选中的网卡 IP 生成 128 MiB 对应模式镜像（lvm_usb.py --build --mode amd|atom）
+    /// ② 以 App 自身身份 osascript 提权整盘写入并逐字节回读校验。
+    func createLVMUSB(mode: String) async {
+        let mode = mode.lowercased()
+        let label = mode == "atom" ? "300.12 Atom" : "300.12 AMD"
+        guard !selectedDisk.isEmpty else { lvmMsg = "⚠️ 先选择 U 盘（点“刷新 U 盘”）"; return }
+        let ip = selectedNic.isEmpty ? (nics.first?.ip ?? "") : selectedNic
+        guard !ip.isEmpty else { lvmMsg = "⚠️ 未探测到电脑 IP，请检查网络"; return }
+        lvmBusy = true
+        lvmMsg = "① 准备后台服务（HTTP 8000 / 反向 SSH 2222）…"
+        await startServices(silent: true)
+        lvmMsg = "② 生成 128 MiB \\(label) 镜像（REV_HOSTS=\\(ip)）…"
+        var ipArgs = [ip]
+        for n in nics where !n.ip.isEmpty && !ipArgs.contains(n.ip) { ipArgs.append(n.ip) }
+        var args = ["--build", "--mode", mode, "--ips", ipArgs.joined(separator: " ")]
+        if mode == "atom" { args += ["--tunnel-port", "2200"] }
+        let (brc, bo) = await pyScript("lvm_usb.py", args)
+        guard brc == 0, let bd = bo.data(using: .utf8),
+              let bj = try? JSONSerialization.jsonObject(with: bd) as? [String: Any],
+              let img = bj["path"] as? String else {
+            lvmBusy = false
+            lvmMsg = "❌ 生成 \\(label) 镜像失败：\\n\\(bo)"
+            return
+        }
+        lvmMsg = "③ 整盘写入 128 MiB \\(label) 到 \\(selectedDisk)（会清空该 U 盘），请输入系统密码…"
+        let exe = Bundle.main.executablePath ?? Paths.scriptsDir + "/../MacOS/RootSSH"
+        let inner = "\\(Backend.q(exe)) --write-lvm \\(Backend.q(selectedDisk)) \\(Backend.q(img))"
+        let osa = "do shell script \\(Backend.osaq(inner)) with administrator privileges"
+        let (rc, o) = Backend.run("osascript -e \\(Backend.q(osa))")
+        lvmBusy = false
+        if o.contains("-128") { lvmMsg = "已取消写入。"; return }
+        if rc == 0 && o.contains("\\"ok\\": true") {
+            lvmMsg = "✅ \\(label) 触发盘制作成功：整盘 128 MiB 并逐字节回读校验通过，会清空 U 盘原有数据。"
+                  + "\\n插到车机 USB 口，等 5~10 秒再拔掉。"
+        } else {
+            lvmMsg = "❌ \\(label) 写盘失败：\\n\\(Backend.friendly(o))"
+        }
+    }
+
+''',
+        "createLVMUSB 支持 AMD/Atom",
+    )
+
+    replace_between(
+        main_swift,
+        "    func inspectLVM() async {",
+        "\n    // MARK: Root SSH",
+        '''    func inspectLVM() async {
+        guard !selectedDisk.isEmpty else { lvmMsg = "⚠️ 先选择 U 盘"; return }
+        let (_, o) = await pyScript("lvm_usb.py", ["--inspect", selectedDisk])
+        if let d = o.data(using: .utf8),
+           let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
+            let mode = (j["mode"] as? String) ?? "unknown"
+            let boot = (j["is_lvm_boot"] as? Bool) ?? false
+            let agent = (j["has_agent"] as? Bool) ?? false
+            let strict = (j["strict_host_key"] as? Bool) ?? false
+            let hosts = (j["hosts"] as? String) ?? ""
+            let modeName = mode == "atom" ? "Atom" : (mode == "amd" ? "AMD" : "未知")
+            let bootText = boot ? "是" : "否"
+            let agentText = agent ? "是" : "否"
+            let strictText = strict ? "是" : "否"
+            let hostsText = hosts.isEmpty ? "（空）" : hosts
+            lvmMsg = "300.12 盘检查：模式=\\(modeName)，触发盘=\\(bootText)，SSH 代理=\\(agentText)"
+                + (mode == "atom" ? "，严格主机指纹=\\(strictText)" : "")
+                + "，写入 IP=\\(hostsText)"
+        } else {
+            lvmMsg = "300.12 盘检查结果：\\n" + o
+        }
+    }
+''',
+        "inspectLVM 解析 AMD/Atom",
+    )
+
+    replace_once(
+        main_swift,
+        '                    Text("一键制作 U 盘触发盘、启动 HTTP + 反向 SSH；SSH 连通后自动读取车机配置表并生成可改开关。")',
+        '                    Text("一键制作 U 盘触发盘（300.12 以下 / AMD / Atom）、启动 HTTP + 反向 SSH；SSH 连通后自动读取车机配置表并生成可改开关。")',
+        "首页副标题更新",
+    )
+    replace_once(
+        main_swift,
+        '                } label: { Label("2. 专用 U 盘（只写末尾 N-2 扇区，不会清空现有文件）", systemImage: "sdcard") }',
+        '                } label: { Label("2. 专用 U 盘（300.12 以下系统：只写末尾 N-2 扇区，不会清空现有文件）", systemImage: "sdcard") }',
+        "第 2 区标题更新",
+    )
+    replace_between(
+        main_swift,
+        "                GroupBox {\n                    VStack(alignment: .leading, spacing: 8) {\n                        Text(\"2026.26.300.12 车机走 LVM 触发链",
+        '                } label: { Label("2b. 300.12 车机：LVM 触发盘（整盘 128 MiB，会清空 U 盘）", systemImage: "internaldrive") }',
+        '''                GroupBox {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("300.12 以下系统只写 U 盘末尾扇区；300.12 系统整盘写入 128 MiB，会清空该 U 盘原有文件（专用 U 盘，≥ 128 MiB）。")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Text("300.12 分 AMD / Atom 两种触发镜像，制作时用当前选中的网卡 IP 自动生成；换 Wi-Fi 要重做。")
+                            .font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing: 10) {
+                            Button {
+                                Task { await backend.createUSB() }
+                            } label: { Label("300.12 以下系统", systemImage: "bolt.fill").frame(minWidth: 150) }
+                            .buttonStyle(.borderedProminent).tint(.green).controlSize(.large)
+                            .disabled(backend.busy || backend.lvmBusy || backend.selectedDisk.isEmpty)
+
+                            Button {
+                                Task { await backend.createLVMUSB(mode: "amd") }
+                            } label: { Label("300.12 AMD", systemImage: "externaldrive.badge.plus").frame(minWidth: 150) }
+                            .buttonStyle(.borderedProminent).tint(.orange).controlSize(.large)
+                            .disabled(backend.lvmBusy || backend.busy || backend.selectedDisk.isEmpty)
+
+                            Button {
+                                Task { await backend.createLVMUSB(mode: "atom") }
+                            } label: { Label("300.12 Atom", systemImage: "externaldrive.badge.plus").frame(minWidth: 150) }
+                            .buttonStyle(.borderedProminent).tint(.blue).controlSize(.large)
+                            .disabled(backend.lvmBusy || backend.busy || backend.selectedDisk.isEmpty)
+
+                            Button("300.12 盘检查") { Task { await backend.inspectLVM() } }
+                                .controlSize(.large)
+                                .disabled(backend.busy || backend.lvmBusy || backend.selectedDisk.isEmpty)
+                            if backend.busy || backend.lvmBusy { ProgressView().controlSize(.small) }
+                        }
+                        if !backend.usbMsg.isEmpty {
+                            Text(backend.usbMsg).font(.callout).foregroundStyle(.secondary)
+                                .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if !backend.lvmMsg.isEmpty {
+                            Text(backend.lvmMsg).font(.callout).foregroundStyle(.secondary)
+                                .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }.padding(4)
+''',
+        "2b 区三按钮同排",
+    )
+    replace_once(
+        main_swift,
+        '                } label: { Label("2b. 300.12 车机：LVM 触发盘（整盘 128 MiB，会清空 U 盘）", systemImage: "internaldrive") }',
+        '                } label: { Label("2b. U 盘一键制作（300.12 以下 / AMD / Atom）", systemImage: "internaldrive") }',
+        "2b 区标题更新",
+    )
+    replace_once(
+        main_swift,
+        '''                        HStack(spacing: 10) {
+                            Button {
+                                Task { await backend.createUSB() }
+                            } label: { Label("一键制作 U 盘并启动 SSH", systemImage: "bolt.fill").frame(minWidth: 180) }
+                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .disabled(backend.busy || backend.selectedDisk.isEmpty)
+
+                            Button("只启动 SSH 通道") { Task { await backend.startServices() } }''',
+        '''                        HStack(spacing: 10) {
+                            Button("只启动 SSH 通道") { Task { await backend.startServices() } }''',
+        "移除第 3 区重复制作按钮",
+    )
+    replace_once(
+        main_swift,
+        '                } label: { Label("3. 一键操作", systemImage: "gearshape.2") }',
+        '                } label: { Label("3. SSH 通道与后台服务", systemImage: "gearshape.2") }',
+        "第 3 区标题更新",
+    )
+    replace_once(
+        main_swift,
+        '''                Text("用法：插好专用 U 盘 → 点「一键制作」→ 把 U 盘插到车机等 3~5 秒再拔掉 → 通道连通后自动读取配置。电脑和车机必须在同一个可互通的 Wi-Fi；换 Wi-Fi 后要重新制作一次 U 盘。"
+                     + "300.12 车机：点 2b 区「制作 300.12 LVM 触发盘（整盘写）」（会清空 U 盘），插车机等 5~10 秒再拔。")''',
+        '''                Text("用法：插好专用 U 盘 → 在 2b 区按车机版本点对应按钮：绿色「300.12 以下系统」（只写末扇区），黄色「300.12 AMD」或蓝色「300.12 Atom」（整盘写 128 MiB，会清空 U 盘）→ 插到车机等 5~10 秒再拔掉 → 通道连通后自动读取配置。电脑和车机必须在同一个可互通的 Wi-Fi；换 Wi-Fi 后要重新制作一次 U 盘。")''',
+        "底部用法文案更新",
+    )
+
+    # 300.12 整盘写后做 128 MiB 逐字节回读校验（AMD / Atom 通用）
+    disk_swift = mac / "app" / "RootSSH" / "DiskWriter.swift"
+    replace_once(
+        disk_swift,
+        '''        // 关句柄重新打开回读校验（只验车机真正读的两块：LBA 0..20 与 LBA 131072 起 8 KB）
+        let rfd = open(path, O_RDONLY)
+        if rfd < 0 { msg = "回读打开失败：\\(String(cString: strerror(errno)))"; return done() }
+        defer { close(rfd) }
+        var blk = [UInt8](repeating: 0, count: lvmBlobBytes + lvmAgentBytes)
+        let n1 = pread(rfd, &blk, lvmBlobBytes, 0)
+        let n2 = pread(rfd, &blk[lvmBlobBytes], lvmAgentBytes, off_t(lvmAgentLBA * 512))
+        let exp = [UInt8](data)
+        if n1 != lvmBlobBytes || n2 != lvmAgentBytes {
+            msg = "回读失败（blob \\(n1)/\\(lvmBlobBytes)，agent \\(n2)/\\(lvmAgentBytes)）"; return done()
+        }
+        if let bad = (0..<lvmBlobBytes).first(where: { blk[$0] != exp[$0] }) {
+            msg = "回读校验失败：LBA 0 区第 \\(bad) 字节不一致（读 0x\\(String(format: "%02x", blk[bad]))"
+                + "，应 0x\\(String(format: "%02x", exp[bad]))），换一个 U 盘重试"
+            return done()
+        }
+        let abase = lvmAgentLBA * 512
+        if let bad = (0..<lvmAgentBytes).first(where: { blk[lvmBlobBytes + $0] != exp[abase + $0] }) {
+            msg = "回读校验失败：LBA \\(lvmAgentLBA) 代理第 \\(bad) 字节不一致（读 0x\\(String(format: "%02x", blk[lvmBlobBytes + bad]))"
+                + "，应 0x\\(String(format: "%02x", exp[abase + bad]))），换一个 U 盘重试"
+            return done()
+        }
+        ok = true
+        msg = "已整盘写入 128 MiB LVM 镜像（LBA 0 blob + LBA \\(lvmAgentLBA) 代理），会清空该 U 盘原有数据"''',
+        '''        // 关句柄重新打开回读，128 MiB 整盘逐字节校验（AMD / Atom 通用）
+        let rfd = open(path, O_RDONLY)
+        if rfd < 0 { msg = "回读打开失败：\\(String(cString: strerror(errno)))"; return done() }
+        defer { close(rfd) }
+        let chunk = 4 * 1024 * 1024
+        var buf = [UInt8](repeating: 0, count: chunk)
+        var pos = 0
+        while pos < data.count {
+            let want = min(chunk, data.count - pos)
+            let got = pread(rfd, &buf, want, off_t(pos))
+            if got != want {
+                msg = "回读失败于偏移 \\(pos)：\\(got)/\\(want) 字节"; return done()
+            }
+            let bad = data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> Int in
+                let p = raw.baseAddress!.assumingMemoryBound(to: UInt8.self)
+                for i in 0..<want {
+                    if buf[i] != p[pos + i] { return i }
+                }
+                return -1
+            }
+            if bad >= 0 {
+                msg = "回读校验失败：偏移 \\(pos + bad) 字节不一致（读 0x\\(String(format: "%02x", buf[bad]))"
+                    + "，应 0x\\(String(format: "%02x", data[pos + bad]))），换一个 U 盘重试"
+                return done()
+            }
+            pos += want
+        }
+        ok = true
+        msg = "已整盘写入 128 MiB 并逐字节回读校验通过（LBA 0 + LBA \\(lvmAgentLBA) 代理），会清空该 U 盘原有数据"''',
+        "300.12 整盘逐字节回读校验",
+    )
+
     disk_swift = mac / "app" / "RootSSH" / "DiskWriter.swift"
     d = read_text(disk_swift)
     if "勾选 RootSSH.app 后彻底退出重开" not in d:
@@ -238,25 +496,10 @@ def main():
         "make_fixip.py 注入本机密钥",
     )
 
-    # ---------- 8. lvm_usb.py 注入本机公钥/私钥 ----------
-    lvm_usb = mac / "lvm_usb.py"
-    replace_once(
-        lvm_usb,
-        'def render_agent(hosts, port):\n    """把 ssh_agent.sh 模板里的 REV_HOSTS / REV_PORT 换成实际值（与 kit build_ssh_variant 同款）。\n    加载器只读 16 个扇区（8192 字节）：代理超长时从 REV_HOSTS 尾部丢 IP，直到塞得下。"""\n    txt = AGENT_TPL.read_text(encoding="utf-8")',
-        'def _local_key_material():\n'
-        '    pub_path = HERE / "ssh" / "id_tesla.pub"\n'
-        '    priv_path = HERE / "ssh" / "id_rev"\n'
-        '    if not pub_path.exists() or not priv_path.exists():\n'
-        '        raise ValueError("缺少本机 SSH 密钥，请先启动一次服务生成密钥")\n'
-        '    return " ".join(pub_path.read_text(encoding="utf-8").split()[:2]), priv_path.read_text(encoding="utf-8").strip()\n\n\n'
-        'def render_agent(hosts, port):\n'
-        '    """把 ssh_agent.sh 模板里的 REV_HOSTS / REV_PORT 换成实际值（与 kit build_ssh_variant 同款）。\n'
-        '    加载器只读 16 个扇区（8192 字节）：代理超长时从 REV_HOSTS 尾部丢 IP，直到塞得下。"""\n'
-        '    txt = AGENT_TPL.read_text(encoding="utf-8")\n'
-        '    pub, priv = _local_key_material()\n'
-        '    txt = txt.replace("__ID_TESLA_PUB__", pub).replace("__ID_REV_PRIV__", priv)',
-        "lvm_usb.py 注入本机密钥",
-    )
+    # ---------- 8. lvm_usb.py 已在第 2 步替换为 AMD/Atom 双模式版本 ----------
+    if not (mac / "lvm_usb.py").is_file():
+        raise SystemExit("lvm_usb.py 未复制到 mac 目录")
+    print("[prepare] lvm_usb.py AMD/Atom ready")
 
     # ---------- 9. 自检：mac 目录不再含作者私钥 ----------
     bad = []
@@ -269,8 +512,10 @@ def main():
             t = read_text(p)
         except Exception:
             continue
-        if "BEGIN OPENSSH PRIVATE KEY" in t or "AAAAC3NzaC1lZDI1NTE5AAAAIItNlI1m" in t:
-            # 模板里的占位符不会命中，这里如果命中说明还有残留的真实密钥
+        if "AAAAC3NzaC1lZDI1NTE5AAAAIItNlI1m" in t:
+            bad.append(str(p.relative_to(mac)))
+            continue
+        if re.search(r"-----BEGIN OPENSSH PRIVATE KEY-----[\"']?[ \t]*\n[A-Za-z0-9+/=]{40,}", t):
             bad.append(str(p.relative_to(mac)))
     if bad:
         raise SystemExit("自检失败，以下文件仍包含真实密钥：%s" % ", ".join(bad))

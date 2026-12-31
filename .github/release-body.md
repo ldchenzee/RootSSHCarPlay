@@ -2,9 +2,9 @@
 
 # RootSSHCarPlay 一键部署工具
 
-**车机一键 Root · SSH 隧道 · CarPlay 一键部署 · 双方案 U 盘制作**
+**车机一键 Root · SSH 隧道 · CarPlay 一键部署 · 300.12 以下 / AMD / Atom U 盘制作**
 
-[⬇️ 下载 RootSSHCarPlay.exe](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay.exe) ｜ [🌐 项目官网](https://ldchenzee.github.io/RootSSHCarPlay/) ｜ [📖 使用教程](https://github.com/ldchenzee/RootSSHCarPlay#readme)
+[⬇️ 下载 RootSSHCarPlay.exe](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay.exe) ｜ [⬇️ 下载 macOS 版 DMG](https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay-macOS.dmg) ｜ [🌐 项目官网](https://ldchenzee.github.io/RootSSHCarPlay/) ｜ [📖 使用教程](https://github.com/ldchenzee/RootSSHCarPlay#readme)
 
 </div>
 
@@ -13,10 +13,11 @@
 ## 🆕 本次更新重点
 
 - **U 盘一键制作支持 300.12 以下所有系统**：绿色按钮「300.12 以下所有系统 / 制作 U 盘并启动 SSH」适用于 300.12 以下所有车机系统，只写 U 盘末尾扇区，不动盘内原有文件。
-- **新增 300.12 系统 LVM 触发盘制作**：黄色按钮「300.12 系统 / 制作 LVM 触发盘（整盘写）」适用于 300.12 系统，整盘写入 128 MiB 触发盘并自动校验。
+- **300.12 分 AMD / Atom 两种硬件**：黄色按钮「300.12 AMD」和蓝色按钮「300.12 Atom」同排显示，自动读取本机选中的网卡 IP 生成对应 128 MiB 镜像，整盘写入并逐字节回读校验；两种镜像的基础镜像和引导区不同，不能互换。
 - **300.12 操作说明按实车流程细化并更正等待时间**：U 盘要求 512 字节扇区、实际容量 ≥128 MiB（134,217,728 字节），建议专用 8GB 普通 U 盘；插车须 P 档、车辆静止、车机屏幕点亮并完全唤醒，只插这一块 U 盘（拔掉记录仪 U 盘、最好摘掉 USB Hub）。**300.12 插盘后等 5～10 秒即可拔**（工具检测到 SSH 已连通可提前）。写盘后 128 MiB 逐字节回读校验。
-- **300.12 盘检查升级**：可识别 SSH 加载器/root 代理、官方 B_66030_v3 marker（MARKER-7f3a9 / uid=0(root)）以及 PlaidBox 第二阶段安装日志（LBA 262144）和退出码（LBA 262272）。
-- **两个制作按钮并排同排显示**：按钮上直接写明适用系统，不再需要上下找按钮；右侧配套「300.12 盘检查」用于核对写盘结果。
+- **300.12 AMD/Atom 盘检查升级**：可识别 AMD / Atom 加载器、root 代理、写入 IP 和端口（Atom 还会显示严格主机指纹）；AMD 盘可识别官方 B_66030_v3 marker（MARKER-7f3a9 / uid=0(root)）以及 PlaidBox 第二阶段安装日志（LBA 262144）和退出码（LBA 262272）。
+- **三个制作按钮并排同排显示**：绿色「300.12 以下系统」、黄色「300.12 AMD」、蓝色「300.12 Atom」；右侧配套「300.12 AMD/Atom 盘检查」用于核对写盘模式和写入 IP。
+- **macOS 版同步更新**：Apple 芯片 / Intel 通用 DMG 同步加入 300.12 以下 / AMD / Atom 三按钮制作，自动读取本机网卡 IP、整盘写入并逐字节回读校验，同样支持全盘检查。
 - **CarPlay 设置新增 QtCar 防重启补丁（三进程版）**：位于「维修模式」上方，模块上电不再重启；点「重启 QtCar」会同步重启 QtCar、QtCarVehicle、QtCarServer 三个相关进程，并自动检查三个进程是否都加载了对应的补丁库/原库，避免只刷新界面不生效。
 - **车机配置开关跨版本兼容增强**：`ldvs` 输出同时兼容新版 CSV（`键,值`）和旧版 `键=值`，值里带逗号也不会拆错；布尔回读把 `true/1/on` 与 `false/0/off` 视为等价；初读值存档与当前车机配置无交集时自动重建。内置 6410 项候选表，车机新增项自动归到“其他 / 车机新增”只读显示。
 - **使用说明按实车流程优化**：补充写盘后“需要格式化”点取消、不要运行 chkdsk；首次启动允许防火墙访问并放行入站 TCP 2222 / 8000；车机重启后通道服务会消失、需重新插拔同一个 U 盘；反向隧道连接的是本机 127.0.0.1:2200，不是车机 IP。
@@ -25,8 +26,8 @@
 
 ## ✨ 主要功能
 
-- **U 盘一键制作（双方案）**：300.12 以下所有系统（绿色按钮，只写末扇区）＋ 300.12 系统（黄色按钮，整盘写 128 MiB 触发盘并逐字节回读校验）。
-- **一键 Root 与 SSH 隧道**：Windows 图形界面操作，自动建立车机 SSH 连接。
+- **U 盘一键制作（300.12 以下 / AMD / Atom）**：300.12 以下所有系统（绿色按钮，只写末扇区）＋ 300.12 AMD（黄色按钮）＋ 300.12 Atom（蓝色按钮），AMD / Atom 整盘写 128 MiB 触发盘并逐字节回读校验；Windows 和 macOS 都支持。
+- **一键 Root 与 SSH 隧道**：Windows / macOS 图形界面操作，自动建立车机 SSH 连接。
 - **CarPlay 一键安装 / 更新**：内置安装包，自动上传、校验、备份旧版本并启动，支持无线 CarPlay。
 - **车机 CarPlay 设置**：车机状态与优化加速、蓝牙适配器选择、Wi-Fi 热点、一键修复连接、已配对设备管理、导航音量、行车观看剧场、行车个性喇叭、座椅调节、屏蔽 OTA 更新、热点共享 SIM 流量、上车自动恢复窗口、恢复全屏延时、QtCar 防重启补丁、维修模式。
 - **车机配置开关与文件管理**：连通后自动读取车机 `ldvs` 全量配置并生成可写开关（常见 6410 项），兼容新版 CSV 和旧版 `键=值` 输出，写入后 `sdv` 回读校验；支持文件浏览、上传、下载、编辑与备份。
@@ -37,8 +38,8 @@
 ## 📥 下载与校验
 
 - 下载附件：**`RootSSHCarPlay.exe`**
-- 文件大小：**34,759,712 字节（约 35 MB）**
-- SHA-256：`935AD097857EF9A9B9C05891EE2E0682C174B8A321AB83608509C379A5D875E3`
+- 文件大小：**34,883,104 字节（约 35 MB）**
+- SHA-256：`28C9BAAF42E3144B3F534DB71EAA963CA83733DD99FCEBF58E3FCC36E8856238`
 
 下载后可在命令行核对：
 
@@ -48,14 +49,16 @@ certutil -hashfile RootSSHCarPlay.exe SHA256
 
 把 EXE 放到单独文件夹，右键 **以管理员身份运行**。第一次启动会自动生成这台电脑自己的 SSH 密钥，连上车机后配置项实时读取。
 
+**macOS 版下载**：在同页下载 **`RootSSHCarPlay-macOS.dmg`**，打开后把 `RootSSHCarPlay.app` 拖到「应用程序」；同样支持 300.12 以下 / AMD / Atom 三按钮制作与自动适配本机 IP。
+
 ---
 
 ## ⚡ 30 秒看懂流程
 
 | 步骤 | 你要做什么 | 看到什么算成功 |
 | :---: | --- | --- |
-| **1️⃣ 做 U 盘** | 插上 U 盘：**300.12 以下所有系统** 点左侧绿色按钮；**300.12 系统** 点右侧黄色按钮 | 弹窗提示 **U 盘制作完成并校验通过** |
-| **2️⃣ 连车机** | **300.12 以下所有系统** 插 U 盘等 5～10 秒拔掉；**300.12 系统** 须 P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘，插 5～10 秒再拔 | 电脑顶部显示 **车机隧道 2200：已连通** |
+| **1️⃣ 做 U 盘** | 插上 U 盘：**300.12 以下所有系统** 点绿色按钮；**300.12 AMD** 点黄色按钮；**300.12 Atom** 点蓝色按钮 | 弹窗提示 **U 盘制作完成并校验通过** |
+| **2️⃣ 连车机** | **300.12 以下所有系统** 插 U 盘等 5～10 秒拔掉；**300.12 AMD / Atom** 须 P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘，插 5～10 秒再拔 | 电脑顶部显示 **车机隧道 2200：已连通** |
 | **3️⃣ 装 CarPlay** | 进入 **⑥ CarPlay部署**，点 **一键安装 / 更新 CarPlay** | 弹窗提示 **部署完成** |
 | **4️⃣ 正常使用** | 在车机打开 CarPlay，iPhone 开蓝牙和 Wi-Fi | 显示 CarPlay 画面，连接正常 |
 
@@ -67,7 +70,7 @@ certutil -hashfile RootSSHCarPlay.exe SHA256
 
 **Windows 程序主界面**
 
-![RootSSHCarPlay 主界面](https://raw.githubusercontent.com/ldchenzee/RootSSHCarPlay/main/docs/images/exe-main.png?v=20261231a)
+![RootSSHCarPlay 主界面](https://raw.githubusercontent.com/ldchenzee/RootSSHCarPlay/main/docs/images/exe-main.png?v=20261231b)
 
 **CarPlay 一键部署**
 

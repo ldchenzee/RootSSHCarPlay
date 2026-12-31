@@ -27,7 +27,7 @@
 <meta name="twitter:description" content="Windows 10/11 与 macOS 13+ 双版本车机工具：U 盘一键制作，自动建立 SSH 隧道，一键安装或更新无线 CarPlay。">
 <meta name="twitter:image" content="https://ldchenzee.github.io/RootSSHCarPlay/assets/social-preview.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"RootSSHCarPlay","alternateName":"RootSSHCarPlay 车机一键部署工具","softwareVersion":"v1.0.0","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10 / 11, macOS 13+","description":"面向 Windows 10/11 与 macOS 13+ 的车机一键 Root、SSH 隧道和无线 CarPlay 一键部署工具：U 盘一键制作触发盘，自动建立 SSH 连接，一键安装或更新 CarPlay，支持 CarPlay 设置、屏蔽 OTA 更新、车机状态监测与一键优化加速。","inLanguage":"zh-CN","url":"https://ldchenzee.github.io/RootSSHCarPlay/","downloadUrl":"https://github.com/ldchenzee/RootSSHCarPlay/releases/latest/download/RootSSHCarPlay.exe","codeRepository":"https://github.com/ldchenzee/RootSSHCarPlay","releaseNotes":"https://github.com/ldchenzee/RootSSHCarPlay/releases/tag/v1.0.0","author":{"@type":"Person","name":"ldchenzee"},"offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"}}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"哪些系统版本可以直接一键部署？","acceptedAnswer":{"@type":"Answer","text":"U 盘制作支持 300.12 以下所有系统；300.12 系统请使用界面右侧黄色「300.12 系统」按钮制作 128 MiB 整盘触发盘（实车验证 2026.26.300.12 / INFOZ x86_64），插车须 P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘，插入后等 5～10 秒再拔。CarPlay 一键部署如遇个别系统版本蓝牙或 Wi-Fi 异常，可使用 AI 工作模式配合调试。"}},{"@type":"Question","name":"第一次打开程序需要自己准备证书或密钥吗？","acceptedAnswer":{"@type":"Answer","text":"不需要。程序第一次启动会自动生成这台电脑自己的 SSH 密钥，连上车机后配置项会实时读取。"}},{"@type":"Question","name":"无线 CarPlay 怎么安装或更新？","acceptedAnswer":{"@type":"Answer","text":"先按步骤连上车机 SSH 通道，进入 CarPlay 部署页，点击一键安装 / 更新 CarPlay，等待提示部署完成。以后更新仍点同一个按钮，会保留当前配对状态。"}},{"@type":"Question","name":"怎么屏蔽车机 OTA 更新？","acceptedAnswer":{"@type":"Answer","text":"打开车机上的 CarPlay 设置，在高级功能里开启屏蔽 OTA 更新即可；开关状态会自动保存。"}},{"@type":"Question","name":"车机 CPU 温度、内存和磁盘占用在哪看？","acceptedAnswer":{"@type":"Answer","text":"打开车机上的 CarPlay 设置，顶部车机状态会显示 CPU、内存、磁盘使用率和温度；需要清理时点优化加速里的立即优化。"}},{"@type":"Question","name":"车机配置开关不同系统版本通用吗？","acceptedAnswer":{"@type":"Answer","text":"读写接口都是车机自带的 ldvs / sdv，版本差异主要在输出格式和配置项多少。程序同时兼容新版 CSV（键,值）和旧版 键=值 两种输出，值里带逗号也不会拆错；内置 6410 项候选表（含常见 320 项），车机新增项自动归到其他/车机新增只读，表里有但车机没有的显示车机无此项；首次读取自动保存初值并可一键还原；布尔回读兼容 true/1/on 与 false/0/off；锁定项只读。"}},{"@type":"Question","name":"制作 U 盘后 Windows 提示需要格式化 / macOS 提示无法读取怎么办？","acceptedAnswer":{"@type":"Answer","text":"点取消或忽略，不要格式化、不要运行磁盘检查（chkdsk），直接插车即可；触发盘不是普通文件系统，系统不认识属正常现象。需要恢复成普通 U 盘时，Windows 到磁盘管理、macOS 到磁盘工具重新分区格式化。"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"哪些系统版本可以直接一键部署？","acceptedAnswer":{"@type":"Answer","text":"U 盘制作支持 300.12 以下所有系统；300.12 系统请使用界面上的黄色「300.12 AMD」或蓝色「300.12 Atom」按钮制作 128 MiB 整盘触发盘（AMD 实车验证 2026.26.300.12 / INFOZ x86_64；Atom 对应 Intel Atom MCU2 / goldmont，两种镜像不能互换），插车须 P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘，插入后等 5～10 秒再拔。CarPlay 一键部署如遇个别系统版本蓝牙或 Wi-Fi 异常，可使用 AI 工作模式配合调试。"}},{"@type":"Question","name":"第一次打开程序需要自己准备证书或密钥吗？","acceptedAnswer":{"@type":"Answer","text":"不需要。程序第一次启动会自动生成这台电脑自己的 SSH 密钥，连上车机后配置项会实时读取。"}},{"@type":"Question","name":"无线 CarPlay 怎么安装或更新？","acceptedAnswer":{"@type":"Answer","text":"先按步骤连上车机 SSH 通道，进入 CarPlay 部署页，点击一键安装 / 更新 CarPlay，等待提示部署完成。以后更新仍点同一个按钮，会保留当前配对状态。"}},{"@type":"Question","name":"怎么屏蔽车机 OTA 更新？","acceptedAnswer":{"@type":"Answer","text":"打开车机上的 CarPlay 设置，在高级功能里开启屏蔽 OTA 更新即可；开关状态会自动保存。"}},{"@type":"Question","name":"车机 CPU 温度、内存和磁盘占用在哪看？","acceptedAnswer":{"@type":"Answer","text":"打开车机上的 CarPlay 设置，顶部车机状态会显示 CPU、内存、磁盘使用率和温度；需要清理时点优化加速里的立即优化。"}},{"@type":"Question","name":"车机配置开关不同系统版本通用吗？","acceptedAnswer":{"@type":"Answer","text":"读写接口都是车机自带的 ldvs / sdv，版本差异主要在输出格式和配置项多少。程序同时兼容新版 CSV（键,值）和旧版 键=值 两种输出，值里带逗号也不会拆错；内置 6410 项候选表（含常见 320 项），车机新增项自动归到其他/车机新增只读，表里有但车机没有的显示车机无此项；首次读取自动保存初值并可一键还原；布尔回读兼容 true/1/on 与 false/0/off；锁定项只读。"}},{"@type":"Question","name":"制作 U 盘后 Windows 提示需要格式化 / macOS 提示无法读取怎么办？","acceptedAnswer":{"@type":"Answer","text":"点取消或忽略，不要格式化、不要运行磁盘检查（chkdsk），直接插车即可；触发盘不是普通文件系统，系统不认识属正常现象。需要恢复成普通 U 盘时，Windows 到磁盘管理、macOS 到磁盘工具重新分区格式化。"}}]}</script>
 <style>
   :root{
     --blue:#0a6fd8;--blue-d:#0757a9;--blue-soft:#eef5ff;
@@ -393,7 +393,7 @@
       <div class="alertIcon" aria-hidden="true">!</div>
       <div>
         <div class="alertTitle">重要提示 · 系统支持</div>
-        <p><b>U 盘一键制作支持 300.12 以下所有系统</b>；<b>300.12 系统</b> 请使用右侧黄色「300.12 系统」制作 128 MiB 整盘触发盘（实车验证 2026.26.300.12 / INFOZ x86_64）。300.12 插盘须 <b>P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘</b>，插入后等 <b>5～10 秒</b>再拔；<b>300.12 以下</b> 插 5～10 秒再拔（已连通可提前）。制作后 Windows 若提示“需要格式化”、macOS 若提示“无法读取此磁盘”或要求初始化，点 <b>取消 / 忽略</b>，不要格式化、不要运行磁盘检查（chkdsk）。CarPlay 部署如遇个别版本异常，可用 AI 工作模式调试。</p>
+        <p><b>U 盘一键制作支持 300.12 以下所有系统</b>；<b>300.12 系统</b> 请使用黄色「300.12 AMD」或蓝色「300.12 Atom」制作 128 MiB 整盘触发盘（AMD 实车验证 2026.26.300.12 / INFOZ x86_64；Atom 对应 Intel Atom MCU2 / goldmont，两种镜像不能互换）。300.12 插盘须 <b>P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘</b>，插入后等 <b>5～10 秒</b>再拔；<b>300.12 以下</b> 插 5～10 秒再拔（已连通可提前）。制作后 Windows 若提示“需要格式化”、macOS 若提示“无法读取此磁盘”或要求初始化，点 <b>取消 / 忽略</b>，不要格式化、不要运行磁盘检查（chkdsk）。CarPlay 部署如遇个别版本异常，可用 AI 工作模式调试。</p>
       </div>
     </div>
 
@@ -428,7 +428,7 @@
     <div class="grid2">
       <div class="feature">
         <div class="ico cyan" aria-hidden="true">🔌</div>
-        <div><h3>U 盘一键制作（双方案）</h3><p><b>300.12 以下所有系统</b> 使用绿色按钮，只写 U 盘末扇区；<b>300.12 系统</b> 使用黄色按钮，整盘写入 128 MiB 触发盘并逐字节回读校验；两套方案并排显示，按钮上直接写明适用系统。</p></div>
+        <div><h3>U 盘一键制作（300.12 以下 / AMD / Atom）</h3><p><b>300.12 以下所有系统</b> 使用绿色按钮，只写 U 盘末扇区；<b>300.12 AMD</b> 使用黄色按钮、<b>300.12 Atom</b> 使用蓝色按钮，都会读取当前选中的电脑网卡 IP 自动生成 128 MiB 触发盘，整盘写入并逐字节回读校验；三个按钮并排显示，按钮上直接写明适用系统和硬件。</p></div>
       </div>
       <div class="feature">
         <div class="ico" aria-hidden="true">🔑</div>
@@ -436,7 +436,7 @@
       </div>
       <div class="feature">
         <div class="ico purple" aria-hidden="true">🍎</div>
-        <div><h3>macOS 通用版</h3><p>Apple 芯片（M1 / M2 / M3 / M4）与 Intel 芯片都能运行，DMG 安装包；包含 ② CarPlay 部署、U 盘制作、SSH 通道、车机配置开关、文件管理、AI 帮改和车机补丁，首次启动自动生成独立 SSH 密钥。</p></div>
+        <div><h3>macOS 通用版</h3><p>Apple 芯片（M1 / M2 / M3 / M4）与 Intel 芯片都能运行，DMG 安装包；包含 ② CarPlay 部署、300.12 以下 / AMD / Atom 三按钮 U 盘制作（自动适配本机 IP）、SSH 通道、车机配置开关、文件管理、AI 帮改和车机补丁，首次启动自动生成独立 SSH 密钥。</p></div>
       </div>
       <div class="feature">
         <div class="ico green" aria-hidden="true">📲</div>
@@ -488,10 +488,10 @@
     <p class="secSub">Windows 端程序把 U 盘制作、车机配置、文件管理和 CarPlay 部署都放在同一套界面里，下面是程序实际运行截图：</p>
     <div class="exeGallery">
       <figure class="exeShot">
-        <a href="images/exe-main.png?4" target="_blank" rel="noopener" aria-label="查看 EXE 主界面高清大图">
-          <img src="images/exe-main.png?4" width="1462" height="1166" loading="lazy" alt="RootSSHCarPlay EXE 主界面：U 盘 / SSH 通道、300.12 以下所有系统与 300.12 两种制作按钮">
+        <a href="images/exe-main.png?5" target="_blank" rel="noopener" aria-label="查看 EXE 主界面高清大图">
+          <img src="images/exe-main.png?5" width="1462" height="1166" loading="lazy" alt="RootSSHCarPlay EXE 主界面：U 盘 / SSH 通道、300.12 以下所有系统与 300.12 AMD / Atom 制作按钮">
         </a>
-        <figcaption><b>主界面 · U 盘 / SSH 通道</b><span>300.12 以下所有系统与 300.12 两种制作按钮并排，查看电脑网络、U 盘状态和后台服务</span></figcaption>
+        <figcaption><b>主界面 · U 盘 / SSH 通道</b><span>300.12 以下所有系统与 300.12 AMD / Atom 制作按钮并排，查看电脑网络、U 盘状态和后台服务</span></figcaption>
       </figure>
       <figure class="exeShot">
         <a href="images/exe-carplay.png?4" target="_blank" rel="noopener" aria-label="查看 CarPlay 一键部署界面高清大图">
@@ -525,7 +525,7 @@
         <tbody>
           <tr>
             <td class="step" data-label="步骤">1️⃣ 做 U 盘</td>
-            <td data-label="你要做什么">插上 U 盘：<b>300.12 以下所有系统</b> 点左侧绿色「300.12 以下所有系统」；<b>300.12 系统</b> 点右侧黄色「300.12 系统」（整盘写 128 MiB）</td>
+            <td data-label="你要做什么">插上 U 盘：<b>300.12 以下所有系统</b> 点左侧绿色「300.12 以下所有系统」；<b>300.12 系统</b> 点黄色「300.12 AMD」或蓝色「300.12 Atom」（整盘写 128 MiB）</td>
             <td class="okcell" data-label="看到什么算成功">弹窗提示「U 盘制作完成并校验通过」</td>
           </tr>
           <tr>
@@ -570,7 +570,7 @@
       </div>
       <div class="hashBox">
         <span class="hashLabel">SHA-256</span>
-        <code id="sha256">935AD097857EF9A9B9C05891EE2E0682C174B8A321AB83608509C379A5D875E3</code>
+        <code id="sha256">28C9BAAF42E3144B3F534DB71EAA963CA83733DD99FCEBF58E3FCC36E8856238</code>
         <button class="copyBtn" type="button" id="copyHash">复制</button>
       </div>
       <p class="cmd">下载后可以用命令核对：<code>certutil -hashfile RootSSHCarPlay.exe SHA256</code></p>
@@ -645,7 +645,7 @@
       </div>
       <div class="step">
         <div class="stepTop"><span class="stepNo">2</span><h3>第二步：做 U 盘并连上车机</h3></div>
-        <p>插上 U 盘，进入「① U 盘 / SSH 通道」页，按车机系统点对应大按钮：<b>300.12 以下所有系统</b> 点绿色「300.12 以下所有系统」，插车 5～10 秒拔掉（已连通可提前）；<b>300.12 系统</b> 点黄色「300.12 系统」（整盘写 128 MiB，实际容量须 ≥128 MiB），插车须 <b>P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘（拔掉记录仪盘 / USB Hub）</b>，插入后等 <b>5～10 秒</b>再拔掉。制作后 Windows 若提示“需要格式化”、macOS 若提示“无法读取此磁盘”或要求初始化，点 <b>取消 / 忽略</b>，不要格式化、不要运行 chkdsk。需要恢复普通 U 盘时，Windows 用「磁盘管理」、macOS 用「磁盘工具」重新分区格式化。</p>
+        <p>插上 U 盘，进入「① U 盘 / SSH 通道」页，按车机系统点对应大按钮：<b>300.12 以下所有系统</b> 点绿色「300.12 以下所有系统」，插车 5～10 秒拔掉（已连通可提前）；<b>300.12 系统</b> 点黄色「300.12 AMD」或蓝色「300.12 Atom」（整盘写 128 MiB，实际容量须 ≥128 MiB），插车须 <b>P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘（拔掉记录仪盘 / USB Hub）</b>，插入后等 <b>5～10 秒</b>再拔掉。制作后 Windows 若提示“需要格式化”、macOS 若提示“无法读取此磁盘”或要求初始化，点 <b>取消 / 忽略</b>，不要格式化、不要运行 chkdsk。需要恢复普通 U 盘时，Windows 用「磁盘管理」、macOS 用「磁盘工具」重新分区格式化。</p>
         <div class="okLine">看到什么算成功：弹窗提示「U 盘制作完成并校验通过」，车机插拔后电脑顶部显示「车机隧道 2200：已连通」。程序走的是车机主动拨回电脑的反向隧道，连接本机 <code>127.0.0.1:2200</code>，不是车机 IP。</div>
       </div>
       <div class="step">
@@ -660,13 +660,13 @@
       </div>
     </div>
     <div class="note"><b>记住两个规矩：</b>① 车机重启后，车机里的 SSH 通道服务会消失、不会自己回来；把同一个 U 盘再插一次：<b>300.12 以下</b> 插 5～10 秒拔掉（已连通可提前）；<b>300.12</b> 按 P 档、车辆静止、屏幕点亮并完全唤醒、只插一块 U 盘，插 5～10 秒再拔，CarPlay、蓝牙、热点会自动恢复；② 换了电脑或 Wi-Fi / 热点，回到「① U 盘 / SSH 通道」页，插着 U 盘重新点一次对应系统的制作按钮。③ 一直连不上先查防火墙：确认入站 <b>TCP 2222（反向 SSH）</b> 和 <b>TCP 8000（本机 HTTP）</b> 没被拦截，杀毒软件也要把程序文件夹加入信任区。</div>
-    <div class="note warn"><b>300.12 系统专用说明（参考实车整理版）：</b><br>
-      · 实车验证环境：<b>2026.26.300.12 / INFOZ x86_64</b>；其他版本、车型或 U 盘以实车结果为准。<br>
-      · 写入内容：整盘 128 MiB（LBA0 300.12 LVM 加载器 + LBA 131072 本机 SSH root 代理，替代整理版的 <code>plaidbox_stage2.sh</code>），插车触发 root 后直接建 SSH，不需要再写第二张 PlaidBox 安装盘。<br>
-      · U 盘要求：<b>512 字节扇区、实际容量 ≥128 MiB（134,217,728 字节）</b>，建议 <b>8GB 普通 U 盘</b>；整盘覆盖，原数据全清空。本工具会自己整盘写入并逐字节回读校验，不需要再用 Rufus / balenaEtcher 二次写盘。制作后 Windows 若提示“需要格式化”、macOS 若提示“无法读取此磁盘”或要求初始化，点 <b>取消 / 忽略</b>，<b>不要格式化，也不要运行 chkdsk</b>，直接插车。<br>
+    <div class="note warn"><b>300.12 系统专用说明（AMD / Atom 双模式）：</b><br>
+      · 两种硬件：<b>300.12 AMD</b>（黄色按钮，AMD / INFOZ x86_64，实车验证 2026.26.300.12）使用 <code>B_66030</code> LVM 加载器 + 本机 SSH root 代理；<b>300.12 Atom</b>（蓝色按钮，Intel Atom MCU2 / goldmont）使用 Atom 专用基础镜像 + Atom 专用 root 代理，并严格校验主机指纹（<code>StrictHostKeyChecking=yes</code>）。两种镜像的加载器、LVM 元数据和校验值不同，<b>不能互换</b>。<br>
+      · 自动适配 IP：Windows 和 macOS 都会读取当前选中的电脑网卡 IP 生成对应 128 MiB 镜像，换电脑或换 Wi-Fi 后要重新制作。<br>
+      · U 盘要求：<b>512 字节扇区、实际容量 ≥128MiB（134,217,728 字节）</b>，建议 <b>8GB 普通 U 盘</b>；整盘覆盖，原数据全清空。本工具会自己整盘写入并逐字节回读校验，不需要再用 Rufus / balenaEtcher 二次写盘。制作后 Windows 若提示“需要格式化”、macOS 若提示“无法读取此磁盘”或要求初始化，点 <b>取消 / 忽略</b>，<b>不要格式化，也不要运行 chkdsk</b>，直接插车。<br>
       · 插车条件：<b>P 档、车辆静止、车机屏幕点亮并完全唤醒</b>；只保留这一块 USB 存储（拔掉行车记录仪 U 盘，最好摘掉 USB Hub，直插车机 USB 口）；插入后等 <b>5～10 秒</b>再拔（工具检测到 SSH 已连通可提前）。<br>
-      · 复查：点「300.12 盘检查」可识别 SSH 加载器/代理、官方 <code>B_66030_v3</code> marker（<code>MARKER-7f3a9</code> / <code>uid=0(root)</code>）以及 PlaidBox 第二阶段安装日志（LBA 262144）和退出码（LBA 262272）。<br>
-      · 没连通：确认完全唤醒、只插一块盘、P 档；换 USB 口或重插一次；仍失败可用整理版的 <code>B_66030_v3.img</code> + <code>plaidbox_install_usb.img</code> 两阶段流程验证。</div>
+      · 复查：Windows 点「300.12 AMD/Atom 盘检查」、macOS 点「300.12 盘检查」，可识别 AMD / Atom 加载器、root 代理、写入 IP 和端口（Atom 还会显示严格主机指纹）；AMD 盘支持检查官方 <code>B_66030_v3</code> marker（<code>MARKER-7f3a9</code> / <code>uid=0(root)</code>）以及 PlaidBox 第二阶段安装日志（LBA 262144）和退出码（LBA 262272）。<br>
+      · 没连通：确认完全唤醒、只插一块盘、P 档；确认 AMD / Atom 没有选错；换 USB 口或重插一次；仍失败时换另一个对应按钮或按实车版本确认。</div>
     <div class="note"><b>安装提示：</b>如果弹出「部分完成」，等 30 秒后点「检查运行状态」；还不正常就再点一次「一键安装 / 更新 CarPlay」。如果弹出「安装未完成」，看弹窗提示，可点「检查运行状态」确认，或再点一次重试。</div>
   </section>
 
@@ -737,7 +737,7 @@
     </details>
     <details class="faq">
       <summary>哪些系统版本可以直接一键部署？</summary>
-      <div class="ans"><b>U 盘制作支持 300.12 以下所有系统</b>；<b>300.12 系统</b> 请使用界面右侧黄色「300.12 系统」按钮制作 128 MiB 整盘触发盘（实车验证 2026.26.300.12 / INFOZ x86_64）。300.12 插车须 P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘，插入后等 5～10 秒再拔。CarPlay 一键部署如遇个别系统版本蓝牙或 Wi-Fi 异常，可使用 <b>AI 工作模式</b> 配合调试。</div>
+      <div class="ans"><b>U 盘制作支持 300.12 以下所有系统</b>；<b>300.12 系统</b> 请使用界面上的黄色「300.12 AMD」或蓝色「300.12 Atom」按钮制作 128 MiB 整盘触发盘（AMD 实车验证 2026.26.300.12 / INFOZ x86_64；Atom 对应 Intel Atom MCU2 / goldmont，两种镜像不能互换）。300.12 插车须 P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘，插入后等 5～10 秒再拔。CarPlay 一键部署如遇个别系统版本蓝牙或 Wi-Fi 异常，可使用 <b>AI 工作模式</b> 配合调试。</div>
     </details>
     <details class="faq">
       <summary>第一次打开程序需要自己准备证书或密钥吗？</summary>
