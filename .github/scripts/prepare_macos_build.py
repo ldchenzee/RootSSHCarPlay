@@ -15,7 +15,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 MACOS_SRC = HERE.parent / "macos"
-PAYLOAD_SHA256 = "98440dd414238cf776fcf8dea7b099af0fd170a21ac901423799284a2edcbfc0"
+PAYLOAD_SHA256 = "2929c1d33f1b2035426fc5bb47701e779e29ed46878812c45a5daecd06096c31"
 
 
 def read_text(p):
