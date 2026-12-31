@@ -75,7 +75,7 @@ namespace RootSSHCarPlay
             panelCarPlay.Visible = false;
             Controls.Add(panelCarPlay);
 
-            grpCpMain = MakeGroup("CarPlay 一键部署（200.11 实测可用）", 4, 0, 768, 244);
+            grpCpMain = MakeGroup("CarPlay 一键部署（支持 300.12 以下所有系统）", 4, 0, 768, 244);
             panelCarPlay.Controls.Add(grpCpMain);
 
             lblCpSteps = new Label();
@@ -86,7 +86,7 @@ namespace RootSSHCarPlay
             lblCpSteps.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular);
             lblCpSteps.Text =
                 "使用方法（全程自动，新手照做即可）：\r\n" +
-                "① 先到「① U 盘 / SSH 通道」页，点绿色按钮【一键制作 U 盘并启动 SSH】；把做好的 U 盘插到车机 3~5 秒后拔掉。\r\n" +
+                "① 去「① U 盘 / SSH 通道」页做盘：300.12 以下点绿色按钮，插车 5~10 秒拔；300.12 点黄色按钮，P 档+屏幕点亮+只插此 U 盘，插车等 5~10 秒再拔。\r\n" +
                 "② 等本页顶部车机状态变成「已连通」（在线变绿）。\r\n" +
                 "③ 回到本页，点下面绿色大按钮【一键安装 / 更新 CarPlay】，等进度显示完成即可。\r\n" +
                 "以后每次车机重启：把同一个 U 盘再插一次，CarPlay、蓝牙、热点会自动启动。";
@@ -98,7 +98,7 @@ namespace RootSSHCarPlay
             lblCpCompat.Size = new Size(738, 22);
             lblCpCompat.ForeColor = Color.FromArgb(255, 190, 110);
             lblCpCompat.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Bold);
-            lblCpCompat.Text = "适配说明：HW4.0 车机 200.11 已实测可用；其他车机版本也能安装，但需要自行调试。";
+            lblCpCompat.Text = "适配说明：U 盘制作支持 300.12 以下所有系统；300.12 用黄色按钮，插车须 P 档、屏幕点亮、只插一块 U 盘，等 5~10 秒；异常可用 AI 模式调试。";
             grpCpMain.Controls.Add(lblCpCompat);
 
             StyleButton(btnCpInstall, "一键安装 / 更新 CarPlay", 16, 154, 390, 52);
@@ -138,7 +138,7 @@ namespace RootSSHCarPlay
             txtCpLog.BackColor = Color.FromArgb(14, 16, 20);
             txtCpLog.ForeColor = Color.FromArgb(210, 220, 235);
             txtCpLog.Font = new Font("Consolas", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            txtCpLog.Text = "[CarPlay 一键部署] HW4.0 车机 200.11 已实测可用；其他车机版本可安装，需自行调试。\r\n等待 SSH 通道连接。请先按上方三步说明操作。\r\n";
+            txtCpLog.Text = "[CarPlay 一键部署] U 盘制作支持 300.12 以下所有系统；300.12 请用「300.12 系统」制作 LVM 触发盘（整盘写 128 MiB，插车须 P 档、屏幕点亮并完全唤醒、只插这一块 U 盘，等 5~10 秒再拔）。\r\n等待 SSH 通道连接。请先按上方三步说明操作。\r\n";
             grpCpLog.Controls.Add(txtCpLog);
         }
 
@@ -188,7 +188,7 @@ namespace RootSSHCarPlay
                 if (!connected)
                 {
                     cpStatusFetched = false;
-                    SetCarPlayState("SSH 通道未连通：请先到「① U 盘 / SSH 通道」页点绿色按钮制作并插入 U 盘。", Color.FromArgb(255, 190, 90));
+                    SetCarPlayState("SSH 通道未连通：请先到「① U 盘 / SSH 通道」页点对应系统的制作按钮并插入 U 盘。", Color.FromArgb(255, 190, 90));
                 }
                 else if (!cpStatusFetched)
                 {
@@ -240,7 +240,7 @@ namespace RootSSHCarPlay
             if (cpBusy || cpStatusChecking) return;
             if (!channelReady)
             {
-                MessageBox.Show(this, "SSH 通道还没连通。\r\n请先到「① U 盘 / SSH 通道」页点【一键制作 U 盘并启动 SSH】，把做好的 U 盘插到车机 3~5 秒后拔掉，等顶部车机状态变成「已连通」再回来安装。", "还没连上车机", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, "SSH 通道还没连通。\r\n请先到「① U 盘 / SSH 通道」页制作并启动：300.12 以下点左侧绿色按钮，插车等 5~10 秒拔掉；300.12 系统点右侧黄色按钮（整盘写 128 MiB），插车须 P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘（拔记录仪盘/Hub），等 5~10 秒再拔掉。等顶部车机状态变成「已连通」再回来安装。", "还没连上车机", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             cpBusy = true;
@@ -489,7 +489,7 @@ namespace RootSSHCarPlay
             CarPlayInstallResult result = new CarPlayInstallResult();
             try
             {
-                log("=== 开始一键部署 CarPlay（200.11 实测可用；其他车机版本需自行调试）===");
+                log("=== 开始一键部署 CarPlay（支持 300.12 以下所有系统）===");
                 log("[1/6] 准备内置安装包...");
                 string payloadPath = ExtractCarPlayPayloadToFile();
                 long len = new FileInfo(payloadPath).Length;

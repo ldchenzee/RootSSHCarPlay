@@ -345,12 +345,22 @@ RootSSHCarPlay/
 │  ├─ macos/CarPlayView.swift       # macOS CarPlay 部署界面
 │  ├─ macos/carplay.py              # macOS CarPlay 安装与状态检查后端
 │  └─ release-body.md               # Release 说明
-└─ src/                             # Windows 源码（仅用于查看实现）
-   ├─ *.cs                          # C# WinForms 源码
-   ├─ app.ico                       # 程序图标
-   ├─ agent_server.py               # 本机 HTTP 服务
-   ├─ rev_ssh_server.py             # 反向 SSH 隧道服务
-   └─ protect.crproj                # ConfuserEx 保护配置示例
+├─ src/                             # Windows 版完整源码与构建说明（仅用于查看实现）
+│  ├─ *.cs                          # C# WinForms 源码（主程序、CarPlay 部署、配置、文件管理、U 盘制作等）
+│  ├─ runtime/                      # 内置运行脚本与 LVM 源码资源
+│  ├─ agent_server.py               # 本机 HTTP 服务
+│  ├─ rev_ssh_server.py             # 反向 SSH 隧道服务
+│  ├─ config_catalog.tsv            # 车机配置项名称对照表
+│  ├─ app.ico / protect.crproj      # 程序图标与保护配置示例
+│  └─ README.md                     # Windows 源码结构与编译说明
+└─ carplay/                         # CarPlay 版完整源码（仅用于查看实现）
+   ├─ src/ core/ host/ platform/    # C/C++ 主程序、协议栈与平台适配
+   ├─ special/ cmake/ scripts/      # 注入模块、构建配置与编译脚本
+   ├─ tests/ tools/                 # 测试与调试工具
+   ├─ runtime_scripts/              # 固件内启动 / 部署 / 蓝牙恢复 / 热点脚本
+   ├─ third_party/AllPlay/          # 第三方许可证与版本记录
+   ├─ LICENSE                       # GPLv3 许可证
+   └─ README.md                     # CarPlay 源码结构与构建说明
 ```
 
 可直接下载的程序请在仓库右侧 **Releases** 页面获取：
@@ -358,7 +368,7 @@ RootSSHCarPlay/
 - **Windows 版**：`RootSSHCarPlay.exe`
 - **macOS 通用版（Apple 芯片 / Intel）**：`RootSSHCarPlay-macOS.dmg`（macOS 13+）
 
-源码和文档用于查看实现和界面说明。Windows 与 macOS 双版本统一通过本仓库 **Releases** 发布。
+源码和文档用于查看实现和界面说明。Windows 版完整源码位于 `src/`，CarPlay 版完整源码位于 `carplay/`，macOS 构建脚本位于 `.github/`；公开源码已做品牌与敏感信息脱敏。Windows 与 macOS 双版本统一通过本仓库 **Releases** 发布。
 
 **相关关键词**：车机一键 Root、车机 SSH 隧道、CarPlay 一键部署、无线 CarPlay 安装、U 盘制作车机触发盘、屏蔽 OTA 更新、车机状态监测、优化加速。
 

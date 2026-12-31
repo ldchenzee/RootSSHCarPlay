@@ -14,11 +14,16 @@ namespace RootSSHCarPlay
     public static class RuntimePack
     {
         public const string PayloadResource = "runtime_payload.zip";
-        public const string RuntimeVersion = "20261225_carplay_v2";
+        public const string RuntimeVersion = "20261231_atom_lvm_v1";
         static readonly object gate = new object();
         static readonly string[] requiredFiles = new string[] {
-            @"pyruntime\pythonw.exe", "agent_server.py", "rev_ssh_server.py", "fixip.template.sh",
-            @"ssh\id_car", @"ssh\id_rev.pub", @"ssh\host_rev_key"
+            @"pyruntime\pythonw.exe", @"pyruntime\python.exe", "keygen.py", "agent_server.py", "rev_ssh_server.py", "fixip.template.sh",
+            "lvm_usb.py", @"lvm\B_66030_blob.bin", @"lvm\ssh_agent.sh",
+            @"lvm\atom_base.img.gz", @"lvm\atom_loader.sh", @"lvm\atom_agent.sh",
+            @"ssh\id_car", @"ssh\id_car.pub", @"ssh\id_rev", @"ssh\id_rev.pub", @"ssh\host_rev_key", @"ssh\host_rev_key.pub"
+        };
+        static readonly string[] keyFiles = new string[] {
+            @"ssh\id_car", @"ssh\id_car.pub", @"ssh\id_rev", @"ssh\id_rev.pub", @"ssh\host_rev_key", @"ssh\host_rev_key.pub"
         };
 
         public static string RuntimeDir
@@ -40,7 +45,10 @@ namespace RootSSHCarPlay
                 string ver = File.ReadAllText(MarkerPath, Encoding.UTF8).Trim();
                 if (!string.Equals(ver, RuntimeVersion, StringComparison.Ordinal)) return false;
                 foreach (string rel in requiredFiles)
-                    if (!File.Exists(Path.Combine(RuntimeDir, rel))) return false;
+                {
+                    string path = Path.Combine(RuntimeDir, rel);
+                    if (!File.Exists(path) || new FileInfo(path).Length == 0) return false;
+                }
                 return true;
             }
             catch { return false; }
@@ -92,6 +100,7 @@ namespace RootSSHCarPlay
                 res.CopyTo(ms);
                 zip = ms.ToArray();
             }
+            StopRuntimePythonProcesses();
             Exception lastEx = null;
             for (int attempt = 0; attempt < 5; attempt++)
             {
@@ -109,27 +118,125 @@ namespace RootSSHCarPlay
                 }
             }
             if (lastEx != null) throw lastEx;
+            // 旧版本本机运行目录里有 id_legacy 私钥时迁移为 id_car（仅本机升级兼容，EXE/内置包不含任何私钥）
+            MigrateLegacyKeys();
+            // 首次使用的机器没有任何密钥，这一步用内置 Python 现场生成属于这台电脑的三对 Ed25519 密钥
+            RunKeygen();
             HardenPrivateKeys();
             try { File.WriteAllText(MarkerPath, RuntimeVersion, new UTF8Encoding(false)); } catch { }
+        }
+
+        static void MigrateLegacyKeys()
+        {
+            try
+            {
+                string sshDir = Path.Combine(RuntimeDir, "ssh");
+                if (!Directory.Exists(sshDir)) return;
+                string oldPriv = Path.Combine(sshDir, "id_legacy");
+                string oldPub = Path.Combine(sshDir, "id_legacy.pub");
+                string newPriv = Path.Combine(sshDir, "id_car");
+                string newPub = Path.Combine(sshDir, "id_car.pub");
+                if (File.Exists(oldPriv) && File.Exists(oldPub))
+                {
+                    if (!File.Exists(newPriv)) File.Copy(oldPriv, newPriv, true);
+                    if (!File.Exists(newPub)) File.Copy(oldPub, newPub, true);
+                }
+                try { if (File.Exists(oldPriv)) File.Delete(oldPriv); } catch { }
+                try { if (File.Exists(oldPub)) File.Delete(oldPub); } catch { }
+            }
+            catch { }
+        }
+
+        static void RunKeygen()
+        {
+            string python = Path.Combine(RuntimeDir, @"pyruntime\python.exe");
+            string script = Path.Combine(RuntimeDir, "keygen.py");
+            string sshDir = Path.Combine(RuntimeDir, "ssh");
+            if (!File.Exists(python)) throw new Exception("缺少内置 Python，无法自动生成 SSH 密钥");
+            if (!File.Exists(script)) throw new Exception("缺少密钥生成脚本 keygen.py");
+            ProcessStartInfo psi = new ProcessStartInfo(python, "\"" + script + "\" \"" + sshDir + "\"");
+            psi.WorkingDirectory = RuntimeDir;
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+            psi.StandardOutputEncoding = Encoding.UTF8;
+            psi.StandardErrorEncoding = Encoding.UTF8;
+            string stdout = "", stderr = "";
+            using (Process p = Process.Start(psi))
+            {
+                stdout = p.StandardOutput.ReadToEnd();
+                stderr = p.StandardError.ReadToEnd();
+                if (!p.WaitForExit(30000))
+                {
+                    try { p.Kill(); } catch { }
+                    throw new Exception("自动生成 SSH 密钥超时");
+                }
+                if (p.ExitCode != 0)
+                    throw new Exception("自动生成 SSH 密钥失败：" + (stderr.Length > 0 ? stderr.Trim() : stdout.Trim()));
+            }
+            foreach (string rel in keyFiles)
+            {
+                string path = Path.Combine(RuntimeDir, rel);
+                if (!File.Exists(path) || new FileInfo(path).Length == 0)
+                    throw new Exception("自动生成 SSH 密钥不完整：" + rel);
+            }
         }
 
         static void StopRuntimePythonProcesses()
         {
             try
             {
-                string rt = RuntimeDir;
+                string rt = Path.GetFullPath(RuntimeDir);
+                List<int> killed = new List<int>();
                 using (ManagementObjectSearcher s = new ManagementObjectSearcher(
-                    "SELECT ProcessId,CommandLine FROM Win32_Process WHERE Name='pythonw.exe' OR Name='python.exe'"))
+                    "SELECT ProcessId,Name,ExecutablePath,CommandLine FROM Win32_Process WHERE Name='pythonw.exe' OR Name='python.exe'"))
                 {
                     foreach (ManagementObject o in s.Get())
                     {
                         string cmd = Convert.ToString(o["CommandLine"]);
-                        if (string.IsNullOrEmpty(cmd)) continue;
-                        if (cmd.IndexOf(rt, StringComparison.OrdinalIgnoreCase) < 0 &&
-                            cmd.IndexOf("agent_server.py", StringComparison.OrdinalIgnoreCase) < 0 &&
-                            cmd.IndexOf("rev_ssh_server.py", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                        try { Process.GetProcessById(Convert.ToInt32(o["ProcessId"])).Kill(); } catch { }
+                        string exe = Convert.ToString(o["ExecutablePath"]);
+                        int pid = Convert.ToInt32(o["ProcessId"]);
+                        bool match = false;
+                        if (!string.IsNullOrEmpty(exe) && exe.StartsWith(rt, StringComparison.OrdinalIgnoreCase)) match = true;
+                        if (!string.IsNullOrEmpty(cmd) &&
+                            (cmd.IndexOf(rt, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             cmd.IndexOf("agent_server.py", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             cmd.IndexOf("rev_ssh_server.py", StringComparison.OrdinalIgnoreCase) >= 0)) match = true;
+                        if (!match && string.IsNullOrEmpty(cmd))
+                        {
+                            try
+                            {
+                                using (Process probe = Process.GetProcessById(pid))
+                                {
+                                    string fp = probe.MainModule.FileName;
+                                    if (!string.IsNullOrEmpty(fp) && fp.StartsWith(rt, StringComparison.OrdinalIgnoreCase)) match = true;
+                                }
+                            }
+                            catch { }
+                        }
+                        if (!match) continue;
+                        try
+                        {
+                            using (Process p = Process.GetProcessById(pid))
+                            {
+                                p.Kill();
+                                killed.Add(pid);
+                            }
+                        }
+                        catch { }
                     }
+                }
+                foreach (int pid in killed)
+                {
+                    try
+                    {
+                        using (Process p = Process.GetProcessById(pid))
+                        {
+                            p.WaitForExit(2000);
+                        }
+                    }
+                    catch { }
                 }
             }
             catch { }
@@ -156,6 +263,16 @@ namespace RootSSHCarPlay
                     {
                         p.WaitForExit(5000);
                     }
+                }
+                catch { }
+            }
+            // 清理上一次版本可能遗留的旧名字私钥，避免新旧两份同时留在本机
+            foreach (string oldRel in new string[] { @"ssh\id_legacy", @"ssh\id_legacy.pub" })
+            {
+                try
+                {
+                    string oldPath = Path.Combine(RuntimeDir, oldRel);
+                    if (File.Exists(oldPath)) File.Delete(oldPath);
                 }
                 catch { }
             }

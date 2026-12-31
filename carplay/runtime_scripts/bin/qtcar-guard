@@ -1,0 +1,125 @@
+#!/bin/sh
+# Keep AllPlay/CarPlay launcher in sync with QtCar UI restarts.
+PATH=/sbin:/usr/sbin:/bin:/usr/bin
+export PATH
+
+BASE=/home/car/allplay
+PKG=$BASE/pkg
+RUN=/run/car
+PIDFILE=$RUN/qtcar_guard.pid
+LOCK=$RUN/qtcar_guard.lock
+LOG=/home/car/qtcar_guard.log
+mkdir -p "$RUN" "$BASE" /home/car/bin
+
+if [ -w /sys/fs/cgroup/memory/apps/cgroup.procs ]; then
+    echo $$ > /sys/fs/cgroup/memory/apps/cgroup.procs 2>/dev/null || true
+fi
+
+exec 9>"$LOCK"
+flock -n 9 || exit 0
+if [ -f "$PIDFILE" ]; then
+    old=$(cat "$PIDFILE" 2>/dev/null || true)
+    if [ -n "$old" ] && kill -0 "$old" 2>/dev/null; then exit 0; fi
+fi
+echo $$ > "$PIDFILE"
+cleanup() {
+    if [ "$(cat "$PIDFILE" 2>/dev/null)" = "$$" ]; then rm -f "$PIDFILE"; fi
+    exit 0
+}
+trap cleanup TERM INT HUP
+
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
+
+qtcar_pid() {
+    pgrep -x QtCar 2>/dev/null | head -1
+}
+
+allplay_ok() {
+    pgrep -x allplay-rootd >/dev/null 2>&1 || return 1
+    pgrep -x carplay-supervi >/dev/null 2>&1 || return 1
+    pgrep -x carplay-allplay >/dev/null 2>&1 || return 1
+    pgrep -x carplay-view >/dev/null 2>&1 || return 1
+    [ -S /run/allplay-rootd.sock ] || return 1
+    ss -ltn 2>/dev/null | grep -q ':7000 ' || return 1
+    return 0
+}
+
+injected() {
+    pid=$1
+    [ -n "$pid" ] && [ -r "/proc/$pid/maps" ] || return 1
+    grep -qF '/usr/car/UI/apps/AllPlayView/libAllPlayView.so' "/proc/$pid/maps" 2>/dev/null || return 1
+    grep -qF '/usr/car/UI/apps/AllPlayView/allplay_sched4.so' "/proc/$pid/maps" 2>/dev/null || return 1
+    return 0
+}
+
+restart_allplay() {
+    reason=$1
+    target_pid=$2
+    log "restart AllPlay: $reason target_qtcar=$target_pid"
+
+    # Give a just-restarted QtCar time to bring up its UI.
+    sleep 3
+    cur=$(qtcar_pid || true)
+    [ -n "$cur" ] && target_pid=$cur
+
+    cd "$PKG" || return 1
+    timeout 60 /bin/sh ./restart_media.sh \
+        carplay-boot btattach wpa_sup_ap allplay_dhcpd dnsmasq_ap \
+        fakecloud_srv video-unlock-wa qtcar-guard >> "$LOG" 2>&1
+    rc=$?
+    log "restart_media rc=$rc target_qtcar=$target_pid"
+
+    i=0
+    while [ "$i" -lt 30 ]; do
+        sleep 1
+        i=$((i + 1))
+        cur=$(qtcar_pid || true)
+        [ -n "$cur" ] || continue
+        if injected "$cur"; then
+            log "CarPlay injected into QtCar pid=$cur after ${i}s"
+            return 0
+        fi
+    done
+    log "WARNING: CarPlay injection not confirmed for QtCar pid=${cur:-none}"
+    return 1
+}
+
+last=$(qtcar_pid || true)
+log "qtcar-guard started pid=$$ initial_qtcar=${last:-none}"
+
+# Startup grace: let the normal boot/start sequence finish its first injection.
+sleep 12
+fails=0
+
+while true; do
+    cur=$(qtcar_pid || true)
+    if [ -n "$cur" ]; then
+        if [ -z "$last" ] || [ "$cur" != "$last" ]; then
+            log "QtCar pid changed ${last:-none} -> $cur"
+            restart_allplay "qtcar_restart" "$cur"
+            last=$(qtcar_pid || true)
+            fails=0
+        elif ! allplay_ok; then
+            fails=$((fails + 1))
+            if [ "$fails" -ge 3 ]; then
+                log "AllPlay unhealthy for 3 checks (qtcar=$cur)"
+                restart_allplay "allplay_down" "$cur"
+                last=$(qtcar_pid || true)
+                fails=0
+            fi
+        else
+            if injected "$cur"; then
+                fails=0
+            else
+                fails=$((fails + 1))
+                if [ "$fails" -ge 5 ]; then
+                    log "CarPlay not mapped in QtCar pid=$cur for 5 checks"
+                    restart_allplay "map_missing" "$cur"
+                    last=$(qtcar_pid || true)
+                    fails=0
+                fi
+            fi
+        fi
+    fi
+    sleep 2
+done

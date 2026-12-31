@@ -473,7 +473,7 @@ public partial class MainForm
             LoadAutoReapplyStore();
             if (autoReapplyEntries.Count > 0)
                 AppendLog("自动补写清单已载入：" + autoReapplyEntries.Count + " 项（" + (autoReapplyEnabled ? "已启用" : "已暂停") + "）");
-            SetCfgStatus("离线：内置配置表已载入，SSH 通道连通后自动读取车机当前值");
+            SetCfgStatus("离线：仅载入配置项名称，SSH 通道连通后实时读取车机当前配置（不预置任何原车值）");
         }
         catch (Exception ex)
         {
@@ -795,7 +795,7 @@ public partial class MainForm
         {
             cfgFetching = false;
             autoReapplyPendingOnConnect = false;
-            SetCfgStatus(cfgLoaded ? "SSH 通道已断开：显示上次读取值（只读）" : "离线：内置配置表已载入，等待 SSH 通道自动读取…");
+            SetCfgStatus(cfgLoaded ? "SSH 通道已断开：显示上次读取值（只读）" : "离线：仅载入配置项名称，等待 SSH 通道实时读取…");
             UpdateConfigDetail();
             return;
         }
@@ -876,6 +876,20 @@ public partial class MainForm
                 created = true;
             }
             catch { }
+        }
+        else
+        {
+            // 旧存档若和本次读到的真实键没有交集（解析失败/换车机/存档脏了），自动重建初读值。
+            bool overlap = false;
+            foreach (KeyValuePair<string, string> kv in vals)
+            {
+                if (baseline.ContainsKey(kv.Key)) { overlap = true; break; }
+            }
+            if (!overlap)
+            {
+                baseline = new Dictionary<string, string>(vals, StringComparer.Ordinal);
+                try { WriteBaselineFile(bpath, baseline); created = true; } catch { }
+            }
         }
         string finalBpath = bpath;
         Dictionary<string, string> finalBase = baseline;
@@ -1107,6 +1121,7 @@ public partial class MainForm
         {
             bool cmdOk = false;
             bool readOk = false;
+            bool isBoolItem = item.Kind == 1;
             string readVal = null;
             Dictionary<string, string> fresh = null;
             string errText = "";
@@ -1128,7 +1143,7 @@ public partial class MainForm
                     if (readOk && fresh != null && fresh.ContainsKey(key)) readVal = fresh[key];
                     if (!readOk) errText = lse.Trim().Length > 0 ? lse : "回读配置表失败";
                 }
-                bool match = cmdOk && readOk && readVal != null && string.Equals(readVal.Trim(), targetVal, StringComparison.OrdinalIgnoreCase);
+                bool match = cmdOk && readOk && readVal != null && ConfigValueSame(readVal, targetVal, isBoolItem);
                 if (match)
                     resultText = "已写入并回读确认：" + key + " = " + FormatConfigValue(targetVal, 90);
                 else if (cmdOk && readOk)
@@ -1145,7 +1160,7 @@ public partial class MainForm
                 AppendConfigChangeLog(key, oldVal, targetVal, "exception");
             }
 
-            bool finalOk = cmdOk && readOk && readVal != null && string.Equals(readVal.Trim(), targetVal, StringComparison.OrdinalIgnoreCase);
+            bool finalOk = cmdOk && readOk && readVal != null && ConfigValueSame(readVal, targetVal, isBoolItem);
             bool fReadOk = readOk;
             Dictionary<string, string> fFresh = fresh;
             string fResult = resultText;
@@ -1177,7 +1192,7 @@ public partial class MainForm
             if (it.Kind == 0 || it.Locked) continue;
             string bv;
             if (!cfgBaseline.TryGetValue(it.Key, out bv)) continue;
-            if (!string.Equals(it.CurrentVal ?? "", bv ?? "", StringComparison.Ordinal)) todo.Add(it);
+            if (!ConfigValueSame(it.CurrentVal ?? "", bv ?? "", it.Kind == 1)) todo.Add(it);
         }
         if (todo.Count == 0)
         {
@@ -1260,7 +1275,7 @@ public partial class MainForm
                         string bv;
                         string fv;
                         if (baseCopy.TryGetValue(it.Key, out bv) && fFresh.TryGetValue(it.Key, out fv)
-                            && string.Equals(fv.Trim(), bv.Trim(), StringComparison.OrdinalIgnoreCase))
+                            && ConfigValueSame(fv, bv, it.Kind == 1))
                             UpdateAutoReapplyTargetIfTracked(it.Key, bv);
                     }
                     ApplyLiveValuesOnly(fFresh);
@@ -1389,6 +1404,25 @@ public partial class MainForm
         }
     }
 
+    static bool TryBoolNorm(string s, out bool val)
+    {
+        string t = (s ?? "").Trim().ToLowerInvariant();
+        if (t == "true" || t == "1" || t == "on" || t == "yes" || t == "开") { val = true; return true; }
+        if (t == "false" || t == "0" || t == "off" || t == "no" || t == "关" || t == "") { val = false; return true; }
+        val = false;
+        return false;
+    }
+
+    static bool ConfigValueSame(string a, string b, bool isBool)
+    {
+        string sa = (a ?? "").Trim();
+        string sb = (b ?? "").Trim();
+        if (string.Equals(sa, sb, StringComparison.OrdinalIgnoreCase)) return true;
+        if (!isBool) return false;
+        bool va, vb;
+        return TryBoolNorm(sa, out va) && TryBoolNorm(sb, out vb) && va == vb;
+    }
+
     static bool ParseLdvs(string raw, out Dictionary<string, string> vals)
     {
         vals = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -1404,15 +1438,17 @@ public partial class MainForm
         string[] lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         foreach (string rawLine in lines)
         {
-            string line = rawLine;
+            string line = rawLine.Trim();
             if (line.Length == 0) continue;
-            string trimmed = line.TrimStart();
-            if (trimmed.StartsWith("Name,", StringComparison.OrdinalIgnoreCase)) continue;
             if (line.StartsWith("__TRS", StringComparison.Ordinal)) continue;
+            // 新版车机 ldvs 输出 CSV（Name,Value），旧版/部分版本输出 key=value；两种都兼容，值里的逗号保留。
             int comma = line.IndexOf(',');
-            if (comma <= 0) continue;
-            string key = line.Substring(0, comma).Trim();
+            int equal = line.IndexOf('=');
+            int sep = (comma < 0) ? equal : (equal < 0 ? comma : Math.Min(comma, equal));
+            if (sep <= 0) continue;
+            string key = line.Substring(0, sep).Trim();
             if (key.Length == 0 || key.Length > 128) continue;
+            if (key.Equals("Name", StringComparison.OrdinalIgnoreCase)) continue;
             bool keyOk = true;
             for (int i = 0; i < key.Length; i++)
             {
@@ -1420,7 +1456,7 @@ public partial class MainForm
                 if (char.IsWhiteSpace(c) || char.IsControl(c)) { keyOk = false; break; }
             }
             if (!keyOk) continue;
-            string val = line.Substring(comma + 1);
+            string val = line.Substring(sep + 1).Trim();
             vals[key] = val;
         }
         return vals.Count >= 200;
@@ -1591,6 +1627,29 @@ public partial class MainForm
         ApplyLivePollValues(vals);
         if (it.CurrentVal != orig) throw new Exception("实时监听测试还原失败");
         return "OK live_changed=" + changed;
+    }
+
+    public static string ParseLdvsCompatSelfTest()
+    {
+        StringBuilder csv = new StringBuilder("Name,Value\r\n");
+        StringBuilder legacy = new StringBuilder();
+        for (int i = 0; i < 205; i++)
+        {
+            csv.Append("FEATURE_T").Append(i).Append(",true\r\n");
+            legacy.Append("FEATURE_T").Append(i).Append("=true\n");
+        }
+        csv.Append("FEATURE_Comma,a,b,c\r\n");
+        legacy.Append("FEATURE_Comma=a,b,c\n");
+        Dictionary<string, string> a, b;
+        bool ok1 = ParseLdvs(csv.ToString(), out a);
+        bool ok2 = ParseLdvs(legacy.ToString(), out b);
+        string va, vb;
+        bool ok = ok1 && ok2 && a.Count == 206 && b.Count == 206
+            && a.TryGetValue("FEATURE_Comma", out va) && b.TryGetValue("FEATURE_Comma", out vb)
+            && va == "a,b,c" && vb == "a,b,c"
+            && ConfigValueSame("true", "1", true) && ConfigValueSame("false", "0", true)
+            && !ConfigValueSame("abc", "def", true) && !ConfigValueSame("true", "false", true);
+        return "ok=" + ok + " csv=" + a.Count + " legacy=" + b.Count + " bool_equiv=" + (ConfigValueSame("true", "on", true) && ConfigValueSame("false", "0", true));
     }
 
     public static int ParseLdvsFileForTest(string path)

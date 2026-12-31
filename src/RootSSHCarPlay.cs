@@ -326,7 +326,11 @@ namespace RootSSHCarPlay
         GroupBox grpLinkUsbTools = new GroupBox();
         Button btnSectorCheck = new Button();
         Button btnUsbRestore = new Button();
+        Button btnLvmMake = new Button();
+        Button btnLvmAtom = new Button();
+        Button btnLvmCheck = new Button();
         Label lblUsbMaint = new Label();
+        Label lblLvmInfo = new Label();
         GroupBox grpLinkOps = new GroupBox();
         Label lblAvTip = new Label();
         Label lblFoot = new Label();
@@ -357,7 +361,7 @@ namespace RootSSHCarPlay
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = true;
-            ClientSize = new Size((int)Math.Round(960 * _scale), (int)Math.Round(700 * _scale));
+            ClientSize = new Size((int)Math.Round(960 * _scale), (int)Math.Round(740 * _scale));
             MinimumSize = this.Size;
             Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
             BackColor = Color.FromArgb(24, 26, 32);
@@ -381,7 +385,7 @@ namespace RootSSHCarPlay
             lblAuthor.BringToFront();
 
             Label sub = new Label();
-            sub.Text = "一键制作触发 U 盘、启动 SSH 通道；连通后自动读取配置并生成可改开关。";
+            sub.Text = "300.12 以下 / AMD / Atom 触发盘一键制作，启动 SSH 并读取配置生成开关。";
             sub.ForeColor = Color.FromArgb(160, 170, 188);
             sub.AutoSize = false;
             sub.AutoEllipsis = true;
@@ -394,7 +398,7 @@ namespace RootSSHCarPlay
             panelLink = new Panel();
             panelLink.Name = "panelLink";
             panelLink.Location = new Point(12, 114);
-            panelLink.Size = new Size(776, 562);
+            panelLink.Size = new Size(776, 602);
             panelLink.BackColor = Color.FromArgb(24, 26, 32);
             Controls.Add(panelLink);
 
@@ -482,7 +486,7 @@ namespace RootSSHCarPlay
             grpNet.Controls.Add(lblNetInfo);
             panelLink.Controls.Add(grpNet);
 
-            GroupBox grpDisk = MakeGroup("2. 专用 U 盘（只写末尾 N-2 扇区，不会清空现有文件）", 4, 106, 768, 100);
+            GroupBox grpDisk = MakeGroup("2. 专用 U 盘（三种制作共用，制作按钮在下面第 4 区）", 4, 106, 768, 100);
             grpLinkDisk = grpDisk;
             Label l2 = MakeLabel("U 盘", 16, 32, 40);
             grpDisk.Controls.Add(l2);
@@ -496,14 +500,14 @@ namespace RootSSHCarPlay
             StyleButton(btnRefreshDisk, "刷新 U 盘", 668, 26, 84, 28);
             btnRefreshDisk.Click += (s, e) => RefreshDisks();
             grpDisk.Controls.Add(btnRefreshDisk);
-            lblDiskInfo.Location = new Point(18, 64);
+            lblDiskInfo.Location = new Point(18, 62);
             lblDiskInfo.Size = new Size(732, 28);
             lblDiskInfo.ForeColor = Color.FromArgb(150, 160, 178);
-            lblDiskInfo.Text = "目标扇区 LBA = 总扇区数 - 2";
+            lblDiskInfo.Text = "300.12 以下只写末扇区；AMD / Atom 整盘覆盖 128 MiB（建议 8GB，实际≥128 MiB）";
             grpDisk.Controls.Add(lblDiskInfo);
             panelLink.Controls.Add(grpDisk);
 
-            GroupBox grpUsbTools = MakeGroup("3. U 盘维护（扇区检查 / 恢复原扇区）", 4, 212, 768, 48);
+            GroupBox grpUsbTools = MakeGroup("3. U 盘维护（只适用于 300.12 以下所有系统盘）", 4, 212, 768, 48);
             grpLinkUsbTools = grpUsbTools;
             StyleButton(btnSectorCheck, "扇区检查", 16, 19, 96, 24);
             btnSectorCheck.Click += (s, e) => OpenSectorCheckDialog();
@@ -524,40 +528,60 @@ namespace RootSSHCarPlay
             grpUsbTools.Controls.Add(lblUsbMaint);
             panelLink.Controls.Add(grpUsbTools);
 
-            GroupBox grpOps = MakeGroup("4. 一键操作", 4, 266, 768, 112);
+            GroupBox grpOps = MakeGroup("4. 一键制作（按车机硬件选按钮；300.12 插车后等 5~10 秒）", 4, 266, 768, 146);
             grpLinkOps = grpOps;
-            StyleButton(btnOneClick, "一键制作 U 盘并启动 SSH", 16, 24, 248, 44);
+            StyleButton(btnOneClick, "300.12 以下所有系统\r\n制作 U 盘并启动 SSH", 16, 22, 240, 46);
             btnOneClick.BackColor = Color.FromArgb(36, 130, 78);
-            btnOneClick.Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Bold);
+            btnOneClick.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold);
             btnOneClick.Click += async (s, e) => await OneClickAsync();
             grpOps.Controls.Add(btnOneClick);
 
-            StyleButton(btnStartOnly, "只启动 SSH 通道", 276, 24, 176, 44);
+            StyleButton(btnLvmMake, "300.12 AMD\r\n制作 LVM 触发盘（整盘写）", 264, 22, 240, 46);
+            btnLvmMake.BackColor = Color.FromArgb(70, 58, 34);
+            btnLvmMake.FlatAppearance.BorderColor = Color.FromArgb(150, 110, 55);
+            btnLvmMake.ForeColor = Color.FromArgb(255, 225, 170);
+            btnLvmMake.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold);
+            btnLvmMake.Click += async (s, e) => await LvmMakeAsync("amd");
+            grpOps.Controls.Add(btnLvmMake);
+
+            StyleButton(btnLvmAtom, "300.12 Atom\r\n制作 Atom 触发盘（整盘写）", 512, 22, 240, 46);
+            btnLvmAtom.BackColor = Color.FromArgb(28, 72, 98);
+            btnLvmAtom.FlatAppearance.BorderColor = Color.FromArgb(62, 150, 190);
+            btnLvmAtom.ForeColor = Color.FromArgb(195, 235, 255);
+            btnLvmAtom.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold);
+            btnLvmAtom.Click += async (s, e) => await LvmMakeAsync("atom");
+            grpOps.Controls.Add(btnLvmAtom);
+
+            StyleButton(btnStartOnly, "只启动 SSH 通道", 16, 76, 140, 28);
             btnStartOnly.Click += async (s, e) => await StartOnlyAsync();
             grpOps.Controls.Add(btnStartOnly);
 
-            StyleButton(btnSsh, "进入 Root SSH", 464, 24, 142, 44);
+            StyleButton(btnSsh, "进入 Root SSH", 164, 76, 130, 28);
             btnSsh.Enabled = false;
             btnSsh.Click += (s, e) => OpenSshWindow();
             grpOps.Controls.Add(btnSsh);
 
-            StyleButton(btnStatus, "检查状态", 618, 24, 134, 44);
+            StyleButton(btnStatus, "检查状态", 302, 76, 110, 28);
             btnStatus.Click += (s, e) => { RefreshStatus(); AppendLog("当前状态：" + BuildStatusText()); };
             grpOps.Controls.Add(btnStatus);
 
-            StyleButton(btnStop, "停止后台服务", 16, 80, 120, 26);
+            StyleButton(btnLvmCheck, "300.12 AMD/Atom 盘检查", 420, 76, 184, 28);
+            btnLvmCheck.Click += (s, e) => LvmCheck();
+            grpOps.Controls.Add(btnLvmCheck);
+
+            StyleButton(btnStop, "停止后台服务", 612, 76, 124, 28);
             btnStop.Click += (s, e) => StopServers();
             grpOps.Controls.Add(btnStop);
 
-            lblStatus.Location = new Point(148, 84);
-            lblStatus.Size = new Size(604, 22);
+            lblStatus.Location = new Point(16, 108);
+            lblStatus.Size = new Size(720, 24);
             lblStatus.ForeColor = Color.FromArgb(255, 190, 90);
             lblStatus.Text = "正在初始化...";
             grpOps.Controls.Add(lblStatus);
             panelLink.Controls.Add(grpOps);
 
-            txtLog.Location = new Point(4, 384);
-            txtLog.Size = new Size(768, 106);
+            txtLog.Location = new Point(4, 424);
+            txtLog.Size = new Size(768, 78);
             txtLog.Multiline = true;
             txtLog.ReadOnly = true;
             txtLog.ScrollBars = ScrollBars.Vertical;
@@ -568,21 +592,22 @@ namespace RootSSHCarPlay
 
             Label avTip = new Label();
             lblAvTip = avTip;
-            avTip.Text = "重要：杀毒软件（电脑管家/360/火绒）可能拦截 SSH 通道或把本程序当木马隔离。\r\n请先退出杀毒软件，或把本程序和整个文件夹加入信任区后再点「一键制作」。";
+            avTip.Text = "重要：杀毒软件（电脑管家/360/火绒）可能拦截 SSH 通道或把本程序当木马隔离。\r\n请先退出杀毒软件或把本程序加入信任区；300.12 AMD/Atom 制作盘插车时须 P 档、屏幕唤醒、只插这一块 U 盘。";
             avTip.ForeColor = Color.FromArgb(255, 178, 86);
             avTip.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
             avTip.AutoSize = false;
-            avTip.Location = new Point(4, 468);
+            avTip.Location = new Point(4, 508);
             avTip.Size = new Size(768, 38);
             panelLink.Controls.Add(avTip);
 
             Label foot = new Label();
             lblFoot = foot;
-            foot.Text = "用法：插好专用 U 盘 → 点「一键制作」→ 把 U 盘插到车机等 3~5 秒再拔掉 → 通道连通后自动读取配置。\r\n电脑和车机必须在同一个可互通的 Wi-Fi；换 Wi-Fi 后要重新制作一次 U 盘。";
+            foot.Text = "用法：300.12 以下点左边绿色按钮；300.12 AMD 点中间黄色按钮；300.12 Atom 点右边蓝色按钮（整盘覆盖 128 MiB，建议专用 8GB U 盘）。\r\n插车：300.12 以下等 5~10 秒拔；300.12 AMD/Atom 须 P 档、车辆静止、屏幕点亮完全唤醒、只插这一块 U 盘，插车等 5~10 秒再拔。";
             foot.ForeColor = Color.FromArgb(150, 160, 178);
+            foot.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular);
             foot.AutoSize = false;
-            foot.Location = new Point(4, 510);
-            foot.Size = new Size(768, 44);
+            foot.Location = new Point(4, 540);
+            foot.Size = new Size(768, 54);
             panelLink.Controls.Add(foot);
 
             InitializeConfigPage();
@@ -717,11 +742,11 @@ namespace RootSSHCarPlay
         {
             if (panelLink == null || panelConfig == null || panelLink.IsDisposed) return;
             int w = Math.Max(ClientSize.Width, Sc(960));
-            int h = Math.Max(ClientSize.Height, Sc(700));
+            int h = Math.Max(ClientSize.Height, Sc(740));
             int margin = Sc(12);
             int top = Sc(114);
             int pw = Math.Max(Sc(936), w - margin * 2);
-            int ph = Math.Max(Sc(562), h - top - Sc(24));
+            int ph = Math.Max(Sc(602), h - top - Sc(24));
             SuspendLayout();
             panelLink.Bounds = new Rectangle(margin, top, pw, ph);
             panelConfig.Bounds = new Rectangle(margin, top, pw, ph);
@@ -754,7 +779,7 @@ namespace RootSSHCarPlay
                 btnRefreshDisk.Size = new Size(Sc(84), Sc(28));
                 cmbDisk.Location = new Point(Sc(58), Sc(28));
                 cmbDisk.Width = Math.Max(Sc(80), gw - Sc(168));
-                lblDiskInfo.Bounds = new Rectangle(Sc(18), Sc(64), Math.Max(100, gw - Sc(36)), Sc(28));
+                lblDiskInfo.Bounds = new Rectangle(Sc(18), Sc(62), Math.Max(Sc(100), gw - Sc(36)), Sc(28));
             }
             if (grpLinkUsbTools != null)
             {
@@ -764,24 +789,29 @@ namespace RootSSHCarPlay
             }
             if (grpLinkOps != null)
             {
-                grpLinkOps.Bounds = new Rectangle(gx, Sc(266), gw, Sc(112));
-                lblStatus.Location = new Point(Sc(148), Sc(84));
-                lblStatus.Size = new Size(Math.Max(Sc(100), gw - Sc(164)), Sc(22));
+                grpLinkOps.Bounds = new Rectangle(gx, Sc(266), gw, Sc(146));
+                int bigGap = Sc(8);
+                int bigW = Math.Max(Sc(150), (gw - Sc(32) - bigGap * 2) / 3);
+                btnOneClick.Bounds = new Rectangle(Sc(16), Sc(22), bigW, Sc(46));
+                btnLvmMake.Bounds = new Rectangle(Sc(16) + bigW + bigGap, Sc(22), bigW, Sc(46));
+                btnLvmAtom.Bounds = new Rectangle(Sc(16) + (bigW + bigGap) * 2, Sc(22), bigW, Sc(46));
+                lblStatus.Location = new Point(Sc(16), Sc(108));
+                lblStatus.Size = new Size(Math.Max(Sc(100), gw - Sc(32)), Sc(24));
             }
             if (lblAvTip != null)
             {
                 int tipH = Sc(38);
-                int tipY = ph - Sc(8) - Sc(44) - Sc(4) - tipH;
+                int tipY = ph - Sc(8) - Sc(54) - Sc(4) - tipH;
                 lblAvTip.Bounds = new Rectangle(gx, tipY, gw, tipH);
             }
             if (lblFoot != null)
             {
-                int footH = Sc(44);
+                int footH = Sc(54);
                 int footY = ph - Sc(8) - footH;
                 lblFoot.Bounds = new Rectangle(gx, footY, gw, footH);
-                txtLog.Location = new Point(gx, Sc(384));
+                txtLog.Location = new Point(gx, Sc(424));
                 int logBottom = (lblAvTip != null) ? lblAvTip.Top - Sc(6) : footY - Sc(6);
-                txtLog.Size = new Size(gw, Math.Max(Sc(56), logBottom - Sc(384)));
+                txtLog.Size = new Size(gw, Math.Max(Sc(56), logBottom - Sc(424)));
             }
 
             int cpW = panelConfig.Width;
@@ -859,8 +889,9 @@ namespace RootSSHCarPlay
         void CheckRuntime()
         {
             string[] need = new string[] {
-                @"pyruntime\pythonw.exe", "fixip.template.sh", "agent_server.py", "rev_ssh_server.py",
-                @"ssh\id_car", @"ssh\id_rev.pub", @"ssh\host_rev_key"
+                @"pyruntime\pythonw.exe", @"pyruntime\python.exe", "keygen.py", "fixip.template.sh", "agent_server.py", "rev_ssh_server.py",
+                "lvm_usb.py", @"lvm\B_66030_blob.bin", @"lvm\ssh_agent.sh",
+                @"ssh\id_car", @"ssh\id_car.pub", @"ssh\id_rev", @"ssh\id_rev.pub", @"ssh\host_rev_key", @"ssh\host_rev_key.pub"
             };
             foreach (string rel in need)
             {
@@ -981,7 +1012,15 @@ namespace RootSSHCarPlay
                 ResetUsbMaintenanceHint();
                 return;
             }
-            lblDiskInfo.Text = string.Format("真实总扇区 {0}，目标 LBA = {1}（N-2），只写末尾 512 字节，不会清空文件", total, lba);
+            string lvmMsg;
+            if (LvmUsb.IsLvmBootDisk(d.Index, out lvmMsg))
+            {
+                lblDiskInfo.Text = "已检测到 " + lvmMsg + "；可直接插车，或点下方 300.12 AMD/Atom 按钮重新制作";
+                ResetUsbMaintenanceHint();
+                lblUsbMaint.Text = "300.12 整盘：本区扇区检查/恢复原扇区不适用";
+                return;
+            }
+            lblDiskInfo.Text = string.Format("真实总扇区 {0}，300.12 以下系统目标 LBA = {1}（N-2）；300.12 AMD/Atom 点下方按钮整盘写", total, lba);
             ResetUsbMaintenanceHint();
         }
 
@@ -1217,6 +1256,9 @@ namespace RootSSHCarPlay
             btnRefreshDisk.Enabled = !b;
             btnSectorCheck.Enabled = !b;
             btnUsbRestore.Enabled = !b;
+            btnLvmMake.Enabled = !b;
+            btnLvmAtom.Enabled = !b;
+            btnLvmCheck.Enabled = !b;
             btnOneClick.Enabled = !b;
             btnStartOnly.Enabled = !b;
             btnStop.Enabled = !b;
@@ -1231,12 +1273,23 @@ namespace RootSSHCarPlay
             string tplPath = Path.Combine(BaseDir, "fixip.template.sh");
             if (!File.Exists(tplPath)) throw new Exception("缺少 fixip.template.sh");
             string t = File.ReadAllText(tplPath, new UTF8Encoding(false));
-            if (t.IndexOf("__PC_IPS__", StringComparison.Ordinal) < 0 || t.IndexOf("__PC_MAC__", StringComparison.Ordinal) < 0)
-                throw new Exception("fixip.template.sh 缺少 IP/MAC 占位符");
+            if (t.IndexOf("__PC_IPS__", StringComparison.Ordinal) < 0 || t.IndexOf("__PC_MAC__", StringComparison.Ordinal) < 0 ||
+                t.IndexOf("__CAR_PUBKEY__", StringComparison.Ordinal) < 0 || t.IndexOf("__REV_PRIVKEY__", StringComparison.Ordinal) < 0)
+                throw new Exception("fixip.template.sh 缺少 IP/MAC/密钥占位符");
+            string pubPath = Path.Combine(BaseDir, @"ssh\id_car.pub");
+            string revPath = Path.Combine(BaseDir, @"ssh\id_rev");
+            if (!File.Exists(pubPath)) throw new Exception("缺少 ssh\\id_car.pub，请重新打开软件自动生成密钥");
+            if (!File.Exists(revPath)) throw new Exception("缺少 ssh\\id_rev，请重新打开软件自动生成密钥");
+            string pubKey = File.ReadAllText(pubPath, new UTF8Encoding(false)).Trim();
+            string revPriv = File.ReadAllText(revPath, new UTF8Encoding(false)).Trim();
+            if (pubKey.IndexOf("ssh-ed25519 ", StringComparison.Ordinal) != 0)
+                throw new Exception("ssh\\id_car.pub 格式异常，请删除本机运行目录后重新打开软件");
+            if (revPriv.IndexOf("PRIVATE KEY", StringComparison.Ordinal) < 0)
+                throw new Exception("ssh\\id_rev 格式异常，请删除本机运行目录后重新打开软件");
             string mac = NetAdapterInfo.NormalizeMac(net.Mac);
             if (string.IsNullOrEmpty(mac)) throw new Exception("当前网卡没有 MAC 地址");
             string ipList = BuildIpList(net);
-            t = t.Replace("__PC_IPS__", ipList).Replace("__PC_MAC__", mac);
+            t = t.Replace("__PC_IPS__", ipList).Replace("__PC_MAC__", mac).Replace("__CAR_PUBKEY__", pubKey).Replace("__REV_PRIVKEY__", revPriv);
             File.WriteAllText(Path.Combine(BaseDir, "fixip.sh"), t, new UTF8Encoding(false));
             string cmd = BuildCommand(ipList);
             BuildSector(cmd);
@@ -1559,6 +1612,118 @@ namespace RootSSHCarPlay
             AppendLog(string.Format("U 盘扇区写入成功并回读一致：LBA={0}，载荷 {1} 字节", targetLba, Encoding.UTF8.GetBytes(cmd).Length + Encoding.ASCII.GetBytes(PrefixText).Length));
         }
 
+        string RunLvmPythonBuild(string ipList, string outPath, string mode)
+        {
+            string rt = BaseDir.TrimEnd('\\');
+            string script = Path.Combine(rt, "lvm_usb.py");
+            if (!File.Exists(script)) throw new Exception("缺少 lvm_usb.py，请重新下载新版 EXE");
+            bool isAtom = string.Equals(mode, "atom", StringComparison.OrdinalIgnoreCase);
+            string args = "-X utf8 \"" + script + "\" --build --mode " + (isAtom ? "atom" : "amd")
+                + (isAtom ? " --tunnel-port " + PORT_TUNNEL : "")
+                + " --ips \"" + ipList + "\" --port " + PORT_REV
+                + " --runtime \"" + rt + "\" --out \"" + outPath + "\"";
+            ProcessStartInfo psi = new ProcessStartInfo(Path.Combine(rt, @"pyruntime\python.exe"), args);
+            psi.WorkingDirectory = rt;
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+            psi.StandardOutputEncoding = Encoding.UTF8;
+            psi.StandardErrorEncoding = Encoding.UTF8;
+            using (Process p = Process.Start(psi))
+            {
+                if (!p.WaitForExit(60000))
+                {
+                    try { p.Kill(); } catch { }
+                    throw new Exception("300.12 镜像生成超时");
+                }
+                string o = p.StandardOutput.ReadToEnd();
+                string e = p.StandardError.ReadToEnd();
+                if (p.ExitCode != 0)
+                    throw new Exception("300.12 镜像生成失败：" + (e.Length > 0 ? e.Trim() : o.Trim()));
+                return o;
+            }
+        }
+
+        void LvmCheck()
+        {
+            if (busy) return;
+            DiskInfo disk = SelectedDisk();
+            if (disk == null) { MessageBox.Show("请先插入 U 盘，然后点「刷新 U 盘」。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            LvmOpResult r = LvmUsb.Inspect(disk.Index);
+            AppendLog("300.12 AMD/Atom 盘检查：" + r.Msg);
+            MessageBox.Show(r.Msg, r.Ok ? "300.12 AMD/Atom 盘检查" : "检查失败", MessageBoxButtons.OK,
+                r.Ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        }
+
+        async Task LvmMakeAsync(string mode)
+        {
+            if (busy) return;
+            NetAdapterInfo net = SelectedNet();
+            if (net == null) { MessageBox.Show("请先选择电脑网卡。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            DiskInfo disk = SelectedDisk();
+            if (disk == null) { MessageBox.Show("请先插入专用 U 盘，然后点「刷新 U 盘」。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (disk.BytesPerSector != 512) { MessageBox.Show("这块 U 盘扇区大小不是 512 字节，300.12 镜像需要 512 字节扇区的 U 盘。", "不支持", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (!disk.SizeExact || disk.Size < (ulong)LvmUsb.ImageSize)
+            {
+                MessageBox.Show("无法读取 U 盘真实容量，或 U 盘实际容量小于 128 MiB（134,217,728 字节）。\r\n300.12 镜像必须整盘写入 512 字节扇区、实际容量足够的专用 U 盘；建议用 8GB 普通 U 盘（实测 8,053,063,680 字节）。\r\n请换一块 U 盘并以管理员身份运行。", "容量不足", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            string ipList = BuildIpList(net);
+            bool isAtom = string.Equals(mode, "atom", StringComparison.OrdinalIgnoreCase);
+            string modeName = isAtom ? "300.12 Atom" : "300.12 AMD";
+            string hwDesc = isAtom
+                ? "车机系统 2026.26.300.12（Intel Atom MCU2 / goldmont；使用 Atom 专用基础镜像）"
+                : "车机系统 2026.26.300.12（AMD / INFOZ x86_64；其他版本以实车结果为准）";
+            string imgPath = Path.Combine(BaseDir, isAtom ? "lvm_atom_usb.img" : "lvm_B_66030_usb.img");
+            string confirm = "即将把 " + modeName + " 整盘镜像写入这块 U 盘，U 盘原有文件会全部清空！\n\n"
+                + "磁盘：" + disk.ToString() + "\n"
+                + "电脑 IP：" + ipList + "\n"
+                + "镜像大小：128 MiB（" + (isAtom ? "Atom 专用 loader+LVM 元数据" : "B_66030 LBA0 加载器") + " + LBA 131072 SSH root 代理）\n\n"
+                + "插车要求：\n"
+                + "· " + hwDesc + "\n"
+                + "· P 档、车辆静止、车机屏幕点亮并完全唤醒\n"
+                + "· 只保留这一块 U 盘：拔掉行车记录仪 U 盘，最好摘掉 USB Hub，直插车机 USB 口\n"
+                + "· 插入后等待 5~10 秒再拔掉\n\n"
+                + "写盘后会逐字节回读校验 128 MiB。制作后 Windows 可能提示“需要格式化”，不要点格式化，直接插到 " + modeName + " 车机使用。\n\n确认继续？";
+            if (MessageBox.Show(confirm, "确认制作 " + modeName + " 触发盘", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+            SetBusy(true);
+            try
+            {
+                PrepareFixip(net);
+                AppendLog("已准备 " + modeName + " 触发盘：电脑 IP " + ipList + "，反向端口 " + PORT_REV + "，密钥使用本机自动生成的 SSH 密钥");
+                EnsureFirewall();
+                await Task.Run(() => EnsureServers());
+                string json = await Task.Run(() => RunLvmPythonBuild(ipList, imgPath, mode));
+                if (json.IndexOf("\"ok\":true", StringComparison.Ordinal) < 0 && json.IndexOf("\"ok\": true", StringComparison.Ordinal) < 0)
+                    throw new Exception("镜像生成返回异常：" + json.Trim());
+                byte[] image = File.ReadAllBytes(imgPath);
+                if (image.Length != (int)LvmUsb.ImageSize)
+                    throw new Exception("生成的镜像大小异常：" + image.Length + " 字节");
+                AppendLog(modeName + " 触发盘已生成：128 MiB，LBA 131072 SSH 代理已注入本机密钥；插车须 P 档/屏幕唤醒/只插此 U 盘，等 5~10 秒再拔");
+                LvmOpResult wr = await Task.Run(() => LvmUsb.Write(disk.Index, image));
+                if (!wr.Ok) throw new Exception(wr.Msg);
+                AppendLog(wr.Msg);
+                try { File.Delete(imgPath); } catch { }
+                lblLvmInfo.Text = "已写入 " + modeName + " 盘；P 档+屏幕唤醒+只插此 U 盘，插车等 5~10 秒再拔";
+                UpdateDiskInfo();
+                RefreshStatus();
+                MessageBox.Show(modeName + " 触发盘制作完成，128 MiB 整盘回读校验通过！\n\n现在把 U 盘插到 " + modeName + " 车机 USB 口：\n· P 档、车辆静止、车机屏幕点亮并完全唤醒\n· 先拔掉行车记录仪 U 盘，最好摘掉 USB Hub，只插这一块 U 盘，直插车机 USB 口\n· 插入后等待 5~10 秒再拔掉（工具检测到 SSH 已连通即可提前操作）\n\n工具会自动等待并检测 SSH 通道。\n注意：Windows 若提示“需要格式化”，不要点格式化，直接插车。",
+                    "成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                AppendLog(modeName + " 制作失败：" + ex.Message);
+                MessageBox.Show("制作失败：\n" + ex.Message, "失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                SetBusy(false);
+                RefreshStatus();
+            }
+        }
+
         async Task OneClickAsync()
         {
             if (busy) return;
@@ -1613,7 +1778,7 @@ namespace RootSSHCarPlay
                 await Task.Run(() => WriteUsbPayload(disk, payload, cmd, needRebuild));
                 AppendLog("U 盘 root 触发盘制作完成。");
                 RefreshStatus();
-                MessageBox.Show("U 盘制作完成并校验通过！\n\n现在把 U 盘插到车机 USB 口，等 3~5 秒后拔掉。\n工具会自动等待并检测 SSH 通道。",
+                MessageBox.Show("U 盘制作完成并校验通过！\n\n现在把 U 盘插到车机 USB 口，等 5~10 秒后拔掉。\n工具会自动等待并检测 SSH 通道。",
                     "成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
@@ -1642,7 +1807,7 @@ namespace RootSSHCarPlay
                 EnsureFirewall();
                 await Task.Run(() => EnsureServers());
                 RefreshStatus();
-                MessageBox.Show("SSH 通道服务已启动。\n\n如果 U 盘已经做好且电脑 IP 没变：把 U 盘插到车机 USB 口，等 3~5 秒后拔掉即可。\n如果电脑换了 Wi-Fi / IP 变了，请改用「一键制作 U 盘并启动 SSH」。",
+                MessageBox.Show("SSH 通道服务已启动。\n\n如果 U 盘已经做好且电脑 IP 没变：把 U 盘插到车机 USB 口，等 5~10 秒后拔掉即可。\n如果电脑换了 Wi-Fi / IP 变了，请改用对应系统的制作按钮重新制作。",
                     "已启动", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
@@ -1714,7 +1879,69 @@ namespace RootSSHCarPlay
                 return;
             }
 
-
+            if (args != null && args.Length >= 4 && args[0] == "--startuptest")
+            {
+                string startOut = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "rootssh_startuptest.txt");
+                string startPng = args[3] + ".png";
+                string info = "NOT_RUN";
+                bool startOk = false;
+                try
+                {
+                    try { SetProcessDPIAware(); } catch { }
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+                    using (StartupCheckForm f = new StartupCheckForm(args[1], args[2]))
+                    {
+                        f.ResultReady += delegate
+                        {
+                            startOk = f.TestOk;
+                            try
+                            {
+                                f.Refresh();
+                                Application.DoEvents();
+                                Rectangle rc = f.Bounds;
+                                using (Bitmap bmp = new Bitmap(rc.Width, rc.Height))
+                                {
+                                    using (Graphics g = Graphics.FromImage(bmp))
+                                        g.CopyFromScreen(rc.Location, Point.Empty, rc.Size);
+                                    bmp.Save(startPng, ImageFormat.Png);
+                                }
+                                info = "OK=" + f.TestOk + " CODE=" + f.TestCode + " NET=" + f.TestNetworkError + " NEED_REENTER=" + f.NeedReenter + " MSG=" + f.TestStatus;
+                            }
+                            catch (Exception exShot) { info = "SHOT_ERROR " + exShot.Message; Environment.ExitCode = 5; }
+                            if (!f.TestOk)
+                            {
+                                System.Windows.Forms.Timer closeFail = new System.Windows.Forms.Timer();
+                                closeFail.Interval = 350;
+                                closeFail.Tick += delegate { closeFail.Stop(); closeFail.Dispose(); f.CloseNowForTest(); };
+                                closeFail.Start();
+                            }
+                        };
+                        f.Shown += delegate
+                        {
+                            System.Windows.Forms.Timer guard = new System.Windows.Forms.Timer();
+                            guard.Interval = 25000;
+                            guard.Tick += delegate
+                            {
+                                guard.Stop(); guard.Dispose();
+                                if (info == "NOT_RUN") { info = "TIMEOUT"; Environment.ExitCode = 6; }
+                                f.CloseNowForTest();
+                            };
+                            guard.Start();
+                        };
+                        Application.Run(f);
+                    }
+                    if (startOk) Environment.ExitCode = 0;
+                    else if (Environment.ExitCode == 0) Environment.ExitCode = 2;
+                    File.WriteAllText(startOut, info + " DIALOG=" + (startOk ? "OK" : "CLOSED"), new UTF8Encoding(false));
+                }
+                catch (Exception ex)
+                {
+                    try { File.WriteAllText(startOut, "STARTUP_ERROR " + ex.ToString(), Encoding.UTF8); } catch { }
+                    Environment.ExitCode = 7;
+                }
+                return;
+            }
 
             if (args != null && args.Length >= 3 && args[0] == "--aitest")
             {
@@ -1739,7 +1966,78 @@ namespace RootSSHCarPlay
                 return;
             }
 
-
+            if (args != null && args.Length >= 4 && args[0] == "--gatetest")
+            {
+                string gateOut = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "rootssh_gatetest.txt");
+                string gatePng = args[3] + ".png";
+                string info = "NOT_RUN";
+                bool gateOk = false;
+                string testLicRoot = args.Length >= 5 ? args[4] : null;
+                if (!string.IsNullOrEmpty(testLicRoot)) LicenseStore.RootOverride = testLicRoot;
+                try
+                {
+                    try { SetProcessDPIAware(); } catch { }
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+                    using (ActivationForm f = new ActivationForm(args[1], args[2], !string.IsNullOrEmpty(testLicRoot)))
+                    {
+                        f.ResultReady += delegate
+                        {
+                            gateOk = f.TestOk;
+                            try
+                            {
+                                f.Refresh();
+                                Application.DoEvents();
+                                Rectangle rc = f.Bounds;
+                                using (Bitmap bmp = new Bitmap(rc.Width, rc.Height))
+                                {
+                                    using (Graphics g = Graphics.FromImage(bmp))
+                                        g.CopyFromScreen(rc.Location, Point.Empty, rc.Size);
+                                    bmp.Save(gatePng, ImageFormat.Png);
+                                }
+                                info = "OK=" + f.TestOk + " CODE=" + f.TestCode + " NET=" + f.TestNetworkError + " MSG=" + f.TestStatus;
+                            }
+                            catch (Exception exShot) { info = "SHOT_ERROR " + exShot.Message; Environment.ExitCode = 5; }
+                            if (!f.TestOk)
+                            {
+                                System.Windows.Forms.Timer closeFail = new System.Windows.Forms.Timer();
+                                closeFail.Interval = 300;
+                                closeFail.Tick += delegate { closeFail.Stop(); closeFail.Dispose(); if (!f.IsDisposed) f.Close(); };
+                                closeFail.Start();
+                            }
+                        };
+                        f.Shown += delegate
+                        {
+                            System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
+                            t.Interval = 450;
+                            t.Tick += delegate { t.Stop(); t.Dispose(); f.SetCardForTest(args[2]); f.SubmitForTest(); };
+                            t.Start();
+                            System.Windows.Forms.Timer guard = new System.Windows.Forms.Timer();
+                            guard.Interval = 25000;
+                            guard.Tick += delegate
+                            {
+                                guard.Stop(); guard.Dispose();
+                                if (info == "NOT_RUN") { info = "TIMEOUT"; Environment.ExitCode = 6; }
+                                if (!f.IsDisposed) f.Close();
+                            };
+                            guard.Start();
+                        };
+                        Application.Run(f);
+                    }
+                    if (gateOk) Environment.ExitCode = 0;
+                    else if (Environment.ExitCode == 0) Environment.ExitCode = 2;
+                    bool savedLic = false;
+                    try { savedLic = LicenseStore.IsLocallyActivated(); } catch { }
+                    File.WriteAllText(gateOut, info + " DIALOG=" + (gateOk ? "OK" : "CLOSED") + " SAVED=" + savedLic, new UTF8Encoding(false));
+                }
+                catch (Exception ex)
+                {
+                    try { File.WriteAllText(gateOut, "GATE_ERROR " + ex.ToString(), Encoding.UTF8); } catch { }
+                    Environment.ExitCode = 7;
+                }
+                finally { LicenseStore.RootOverride = null; }
+                return;
+            }
 
             if (args != null && args.Length > 0 && args[0] == "--carplaystatus")
             {
@@ -1792,7 +2090,7 @@ namespace RootSSHCarPlay
                     using (MainForm f = new MainForm())
                     {
                         f.StartPosition = FormStartPosition.Manual;
-                        f.Location = new Point(60, 60);
+                        f.Location = new Point(0, 0);
                         f.Shown += delegate
                         {
                             System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
@@ -1812,8 +2110,7 @@ namespace RootSSHCarPlay
                                     Rectangle rc = f.Bounds;
                                     using (Bitmap bmp = new Bitmap(rc.Width, rc.Height))
                                     {
-                                        using (Graphics g = Graphics.FromImage(bmp))
-                                            g.CopyFromScreen(rc.Location, Point.Empty, rc.Size);
+                                        f.DrawToBitmap(bmp, new Rectangle(0, 0, rc.Width, rc.Height));
                                         bmp.Save(outPng, ImageFormat.Png);
                                     }
                                     info = f.CarPlayUiSnapshotForTest();
@@ -1859,8 +2156,15 @@ namespace RootSSHCarPlay
                     string runtimeDir = RuntimePack.EnsureExtracted();
                     string tpl = File.ReadAllText(Path.Combine(runtimeDir, "fixip.template.sh"), new UTF8Encoding(false));
                     bool runtimeReady = RuntimePack.IsReady() && File.Exists(Path.Combine(runtimeDir, @"pyruntime\pythonw.exe"));
-                    bool tokens = tpl.IndexOf("__PC_IPS__", StringComparison.Ordinal) >= 0 && tpl.IndexOf("__PC_MAC__", StringComparison.Ordinal) >= 0;
-                    string cmd = MainForm.BuildCommand("192.168.1.100 192.168.137.1");
+                    bool tokens = tpl.IndexOf("__PC_IPS__", StringComparison.Ordinal) >= 0 && tpl.IndexOf("__PC_MAC__", StringComparison.Ordinal) >= 0
+                        && tpl.IndexOf("__CAR_PUBKEY__", StringComparison.Ordinal) >= 0 && tpl.IndexOf("__REV_PRIVKEY__", StringComparison.Ordinal) >= 0;
+                    bool keysOk = true;
+                    foreach (string krel in new string[] { @"ssh\id_car", @"ssh\id_car.pub", @"ssh\id_rev", @"ssh\id_rev.pub", @"ssh\host_rev_key", @"ssh\host_rev_key.pub" })
+                    {
+                        string kp = Path.Combine(runtimeDir, krel);
+                        if (!File.Exists(kp) || new FileInfo(kp).Length == 0) keysOk = false;
+                    }
+                    string cmd = MainForm.BuildCommand("192.168.137.1");
                     byte[] sec = MainForm.BuildSector(cmd);
                     bool payloadOk = sec.Length == 512 && Encoding.ASCII.GetString(sec, 0, 34).StartsWith("Intel Raid");
                     bool rejectNl = false;
@@ -1872,6 +2176,7 @@ namespace RootSSHCarPlay
                     List<DiskInfo> disks = DiskInfo.GetUsbDisks(out skipped);
                     StringBuilder sb = new StringBuilder();
                     sb.AppendLine("tokens=" + tokens);
+                    sb.AppendLine("keys_auto=" + keysOk);
                     sb.AppendLine("runtime_ready=" + runtimeReady);
                     sb.AppendLine("command=" + cmd);
                     sb.AppendLine("payload_len=" + (Encoding.ASCII.GetBytes("Intel Raid ISM Cfg Sig. \nE:REMOVE_CMD=").Length + Encoding.UTF8.GetBytes(cmd).Length));
@@ -1892,11 +2197,20 @@ namespace RootSSHCarPlay
                     string samplePath = Path.Combine(baseDir, "ldvs_live_20261220_0015.txt");
                     if (File.Exists(samplePath)) sampleRows = MainForm.ParseLdvsFileForTest(samplePath);
                     sb.AppendLine("parse_sample_rows=" + sampleRows);
+                    string parseCompatTest = MainForm.ParseLdvsCompatSelfTest();
+                    sb.AppendLine("config_parse_test=" + parseCompatTest);
+                    bool parseCompatOk = parseCompatTest.StartsWith("ok=True", StringComparison.Ordinal);
+                    string licenseTest = LicenseStore.SelfTest();
+                    sb.AppendLine("license_test=" + licenseTest);
+                    bool licenseOk = licenseTest.StartsWith("ok=True", StringComparison.Ordinal);
                     string usbToolsTest = MainForm.UsbToolsSelfTest();
                     sb.AppendLine("usbtools_test=" + usbToolsTest);
                     bool usbToolsOk = usbToolsTest.StartsWith("ok=True", StringComparison.Ordinal);
+                    string lvmTest = LvmUsb.SelfTest(runtimeDir);
+                    sb.AppendLine("lvm_test=" + lvmTest);
+                    bool lvmOk = lvmTest.StartsWith("ok=True", StringComparison.Ordinal);
                     File.WriteAllText(outPath, sb.ToString(), new UTF8Encoding(false));
-                    code = (tokens && runtimeReady && payloadOk && rejectNl && rejectLong && nets.Count >= 1 && cinfo.Ok && usbToolsOk && (sampleRows == 0 || sampleRows >= 6000)) ? 0 : 1;
+                    code = (tokens && keysOk && runtimeReady && payloadOk && rejectNl && rejectLong && nets.Count >= 1 && cinfo.Ok && licenseOk && usbToolsOk && lvmOk && parseCompatOk && (sampleRows == 0 || sampleRows >= 6000)) ? 0 : 1;
                 }
                 catch (Exception ex)
                 {
