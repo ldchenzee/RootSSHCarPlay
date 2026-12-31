@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>RootSSHCarPlay 官网 · 车机一键 Root / SSH 隧道 / CarPlay 一键部署工具</title>
 <meta name="description" content="RootSSHCarPlay 是面向 Windows 10/11 与 macOS 13+ 的车机一键 Root、SSH 隧道和无线 CarPlay 一键部署工具：U 盘一键制作触发盘，自动建立 SSH 连接，一键安装或更新 CarPlay，支持 CarPlay 设置、屏蔽 OTA 更新、车机 CPU / 内存 / 磁盘状态监测与一键优化加速。">
-<meta name="keywords" content="RootSSHCarPlay,车机一键Root,车机Root工具,车机SSH隧道,反向SSH,CarPlay一键部署,无线CarPlay安装,CarPlay更新,U盘制作车机触发盘,车机CarPlay设置,屏蔽OTA更新,车机状态监测,优化加速,Windows工具,macOS工具,Mac工具,车机工具,AMD HW4.0">
+<meta name="keywords" content="RootSSHCarPlay,车机一键Root,车机Root工具,车机SSH隧道,反向SSH,CarPlay一键部署,无线CarPlay安装,CarPlay更新,U盘制作车机触发盘,车机CarPlay设置,屏蔽OTA更新,车机状态监测,优化加速,Windows工具,macOS工具,Mac工具,车机工具,AMD HW4.0,AI工作模式一键制作">
 <meta name="author" content="ldchenzee">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0b4f9c">
@@ -560,36 +560,37 @@
     </div>
   </section>
 
-  <!-- ===== AI 一键制作 ===== -->
+  <!-- ===== AI 工作模式一键制作 ===== -->
   <section id="ai">
-    <div class="secHead"><span class="em">🤖</span><h2>用 AI 一键制作</h2></div>
-    <p class="secSub">不想自己一步步点？复制下面提示词发给 AI，让它按 <a href="https://github.com/ldchenzee/RootSSHCarPlay/blob/main/docs/AI%E4%B8%80%E9%94%AE%E5%88%B6%E4%BD%9C%E6%95%99%E7%A8%8B.md" target="_blank" rel="noopener"><b>《给 AI 的一键制作教程》</b></a> 带你完成；如果 AI 能操作电脑，也可以按教程里的自动执行流程直接操作软件。插拔 U 盘和把 U 盘插到车机上仍需你动手。</p>
+    <div class="secHead"><span class="em">🤖</span><h2>用 AI 工作模式一键制作</h2></div>
+    <p class="secSub"><b>这里的“用 AI 一键制作”指的是 AI 工作模式：</b>不是程序里多了一个按钮，而是切到能读取资料、执行命令和操作电脑的 AI 工作模式（如豆包工作模式或其他桌面 AI Agent），把本仓库和 <a href="https://github.com/ldchenzee/RootSSHCarPlay/blob/main/docs/AI%E4%B8%80%E9%94%AE%E5%88%B6%E4%BD%9C%E6%95%99%E7%A8%8B.md" target="_blank" rel="noopener"><b>《给 AI 的一键制作教程》</b></a> 交给它，让 AI 帮你完成检查环境、下载校验、制作 U 盘和部署 CarPlay。如果 AI 只能聊天、不能操作电脑，它会按教程一步步提示你点哪里；插拔 U 盘和把 U 盘插到车机上仍由你动手。</p>
     <div class="aiCard">
       <div class="aiPromptTop">
-        <span>复制下面这段发给 AI</span>
-        <button class="copyBtn" type="button" id="copyAiPrompt">复制提示词</button>
+        <span>在 AI 工作模式里发送下面这段任务</span>
+        <button class="copyBtn" type="button" id="copyAiPrompt">复制任务</button>
       </div>
-      <pre class="aiPrompt" id="aiPrompt">请先完整阅读：
+      <pre class="aiPrompt" id="aiPrompt">请使用 AI 工作模式（能读取网页、执行本机命令和操作电脑的 AI Agent），先完整阅读：
 https://github.com/ldchenzee/RootSSHCarPlay
 重点看 README.md 和 docs/AI一键制作教程.md。
 
-你现在是我的 RootSSHCarPlay「一键制作助手」，请按教程带我完成：
+你现在是我的 RootSSHCarPlay「一键制作助手」，按教程帮我完成：
 1）确认我的电脑系统、车机系统版本和硬件模式（300.12 以下 / 300.12 AMD / 300.12 Atom）；
-2）指导我下载官方 Releases 程序并核对校验值；
+2）下载官方 Releases 程序并核对校验值；
 3）确认哪块是 U 盘后，点对应按钮制作触发 U 盘；
-4）指导我插拔 U 盘并确认「车机隧道 2200：已连通」；
-5）一键安装 / 更新 CarPlay 并确认「部署完成」。
+4）提醒我插拔 U 盘，并确认程序显示「车机隧道 2200：已连通」；
+5）点「一键安装 / 更新 CarPlay」，确认弹窗「部署完成」。
 
 规则：
-- 每次只推进一个关键步骤，明确告诉我“看到什么算成功”。
-- 不要让我从第三方下载，不要让我格式化 U 盘，不要让我运行磁盘检查。
-- 写 U 盘前必须让我确认盘符、型号和容量，不能替我猜。
-- 300.12 系统插盘前必须提醒我 P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘，插 5～10 秒再拔。
-- 不确定我的车机是哪一种时先问我，不要擅自选按钮。
-- 不要让我重启车机，不要让我把 SSH 私钥或密码发给你。
-先问我第一个缺失的信息。</pre>
+- 每一步先告诉我你正在做什么、看到什么算成功，再进入下一步。
+- 只从官方 GitHub Releases 下载，不要找第三方包。
+- 写 U 盘前必须把检测到的 U 盘型号、容量、盘符/设备列给我确认，不能替我猜，绝不能选内置硬盘。
+- 不要让我格式化 U 盘，不要运行磁盘检查（chkdsk）。
+- 300.12 插盘前必须提醒我：P 档、车辆静止、屏幕点亮并完全唤醒、只插这一块 U 盘，插 5～10 秒再拔。
+- 不确定车机是 AMD 还是 Atom 时先问我，不要擅自选按钮。
+- 不要重启车机，不要向我索要 SSH 私钥或密码。
+先检查环境，并问我第一个缺失的信息。</pre>
     </div>
-    <div class="note ok"><b>说明：</b>AI 能完成的是读取教程、检查环境、下载校验、指导或点击程序按钮和排错；写 U 盘前必须由你确认目标 U 盘，插拔 U 盘和车机插盘必须由人配合。详细步骤、三种模式决策表和错误排查见 <a href="https://github.com/ldchenzee/RootSSHCarPlay/blob/main/docs/AI%E4%B8%80%E9%94%AE%E5%88%B6%E4%BD%9C%E6%95%99%E7%A8%8B.md" target="_blank" rel="noopener">GitHub 上的 AI 一键制作教程</a>。</div>
+    <div class="note ok"><b>说明：</b>AI 工作模式负责读取教程、检查环境、下载校验、操作软件和排错；写 U 盘前必须由你确认目标 U 盘，插拔 U 盘和车机插盘必须由人配合。详细步骤、三种模式决策表和错误排查见 <a href="https://github.com/ldchenzee/RootSSHCarPlay/blob/main/docs/AI%E4%B8%80%E9%94%AE%E5%88%B6%E4%BD%9C%E6%95%99%E7%A8%8B.md" target="_blank" rel="noopener">GitHub 上的 AI 一键制作教程</a>。</div>
   </section>
 
   <!-- ===== 下载程序 ===== -->
