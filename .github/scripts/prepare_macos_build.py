@@ -564,17 +564,21 @@ def main():
     )
 
     # ---------- 6. 去掉模板里的作者密钥，改为占位符 + 运行时每机生成 ----------
+    # 仓库里的上游源码包已预先脱敏（ssh/ 下无私钥、模板无私钥），这里按
+    # “公钥行 / PEM 私钥块”通用替换，兼容脱敏包和上游原始包。
     ssh_dir = mac / "ssh"
-    old_pub = read_text(ssh_dir / "id_tesla.pub").strip()
-    old_priv = read_text(ssh_dir / "id_rev").strip()
+    ssh_dir.mkdir(parents=True, exist_ok=True)
     for tmpl in [mac / "fixip.template.sh", mac / "lvm" / "ssh_agent.sh"]:
         t = read_text(tmpl)
-        if old_pub not in t or old_priv not in t:
-            raise SystemExit("模板里找不到旧密钥：%s" % tmpl)
-        t = t.replace(old_pub, "__ID_TESLA_PUB__").replace(old_priv, "__ID_REV_PRIV__")
-        write_text(tmpl, t)
+        t2 = re.sub(r"ssh-ed25519 [A-Za-z0-9+/=]+(?: [^\n]*)?", "__ID_TESLA_PUB__", t, count=1)
+        t2 = re.sub(r"-----BEGIN OPENSSH PRIVATE KEY-----.*?-----END OPENSSH PRIVATE KEY-----", "__ID_REV_PRIV__", t2, flags=re.S)
+        if "__ID_TESLA_PUB__" not in t2 or "__ID_REV_PRIV__" not in t2:
+            raise SystemExit("模板里找不到密钥占位内容：%s" % tmpl)
+        if "PRIVATE KEY" in t2 or "ssh-ed25519 AAAA" in t2:
+            raise SystemExit("模板脱敏不完整：%s" % tmpl)
+        write_text(tmpl, t2)
 
-    # 删除 ssh/ 下所有作者密钥文件（保留空目录，运行时由 App 自己的 ssh-keygen 生成）
+    # 删除 ssh/ 下任何旧密钥文件（保留空目录，运行时由 App 自己的 ssh-keygen 生成）
     for p in ssh_dir.iterdir():
         if p.is_file():
             p.unlink()
