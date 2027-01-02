@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -329,13 +329,13 @@ namespace RootSSHCarPlay
         string BaseDir;
         ComboBox cmbNet = new ComboBox();
         ComboBox cmbDisk = new ComboBox();
-        Button btnRefreshNet = new Button();
-        Button btnRefreshDisk = new Button();
-        Button btnOneClick = new Button();
-        Button btnStartOnly = new Button();
-        Button btnSsh = new Button();
-        Button btnStatus = new Button();
-        Button btnStop = new Button();
+        UiButton btnRefreshNet = new UiButton();
+        UiButton btnRefreshDisk = new UiButton();
+        UiButton btnOneClick = new UiButton();
+        UiButton btnStartOnly = new UiButton();
+        UiButton btnSsh = new UiButton();
+        UiButton btnStatus = new UiButton();
+        UiButton btnStop = new UiButton();
         Label lblNetInfo = new Label();
         Label lblDiskInfo = new Label();
         Label lblStatus = new Label();
@@ -343,11 +343,11 @@ namespace RootSSHCarPlay
         GroupBox grpLinkNet = new GroupBox();
         GroupBox grpLinkDisk = new GroupBox();
         GroupBox grpLinkUsbTools = new GroupBox();
-        Button btnSectorCheck = new Button();
-        Button btnUsbRestore = new Button();
-        Button btnLvmMake = new Button();
-        Button btnLvmAtom = new Button();
-        Button btnLvmCheck = new Button();
+        UiButton btnSectorCheck = new UiButton();
+        UiButton btnUsbRestore = new UiButton();
+        UiButton btnLvmMake = new UiButton();
+        UiButton btnLvmAtom = new UiButton();
+        UiButton btnLvmCheck = new UiButton();
         Label lblUsbMaint = new Label();
         Label lblLvmInfo = new Label();
         GroupBox grpLinkOps = new GroupBox();
@@ -374,261 +374,37 @@ namespace RootSSHCarPlay
         {
             BaseDir = RuntimePack.EnsureExtracted();
             _scale = GetDpiScale();
+            UiTheme.DpiScale = _scale;
             AutoScaleMode = AutoScaleMode.None;
             Text = "RootSSHCarPlay";
             try { Icon appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); if (appIcon != null) this.Icon = appIcon; } catch { }
             StartPosition = FormStartPosition.CenterScreen;
-            FormBorderStyle = FormBorderStyle.Sizable;
+            FormBorderStyle = FormBorderStyle.None;
             MaximizeBox = true;
-            ClientSize = new Size((int)Math.Round(960 * _scale), (int)Math.Round(740 * _scale));
-            MinimumSize = this.Size;
+            MinimumSize = new Size((int)Math.Round(1060 * _scale), (int)Math.Round(660 * _scale));
+            ClientSize = new Size((int)Math.Round(1120 * _scale), (int)Math.Round(700 * _scale));
             Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            BackColor = Color.FromArgb(24, 26, 32);
-            ForeColor = Color.FromArgb(235, 238, 245);
-
-            lblTitle = new Label();
-            lblTitle.Text = "RootSSHCarPlay";
-            lblTitle.Font = new Font("Microsoft YaHei UI", 15F, FontStyle.Bold);
-            lblTitle.AutoSize = true;
-            lblTitle.Location = new Point(20, 12);
-            Controls.Add(lblTitle);
-
-            lblAuthor = new Label();
-            lblAuthor.Text = "APP作者：ldchenzee 融合制作";
-            lblAuthor.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular);
-            lblAuthor.ForeColor = Color.FromArgb(146, 156, 172);
-            lblAuthor.BackColor = Color.Transparent;
-            lblAuthor.AutoSize = true;
-            lblAuthor.Location = new Point(250, 18);
-            Controls.Add(lblAuthor);
-            lblAuthor.BringToFront();
-
-            Label sub = new Label();
-            sub.Text = "300.12 以下 / AMD / Atom 触发盘一键制作，启动 SSH 并读取配置生成开关。";
-            sub.ForeColor = Color.FromArgb(160, 170, 188);
-            sub.AutoSize = false;
-            sub.AutoEllipsis = true;
-            sub.Location = new Point(22, 46);
-            sub.Size = new Size(500, 22);
-            Controls.Add(sub);
+            BackColor = UiTheme.Bg;
+            ForeColor = UiTheme.Text;
+            try { MaximizedBounds = Screen.PrimaryScreen.WorkingArea; } catch { }
 
             InitializeCarStatusCard();
 
             panelLink = new Panel();
             panelLink.Name = "panelLink";
-            panelLink.Location = new Point(12, 114);
-            panelLink.Size = new Size(776, 602);
-            panelLink.BackColor = Color.FromArgb(24, 26, 32);
-            Controls.Add(panelLink);
-
             panelConfig = new Panel();
             panelConfig.Name = "panelConfig";
-            panelConfig.Location = new Point(12, 114);
-            panelConfig.Size = new Size(776, 562);
-            panelConfig.BackColor = Color.FromArgb(24, 26, 32);
-            panelConfig.Visible = false;
-            Controls.Add(panelConfig);
-
             panelCmd = new Panel();
             panelCmd.Name = "panelCmd";
-            panelCmd.Location = new Point(12, 114);
-            panelCmd.Size = new Size(776, 562);
-            panelCmd.BackColor = Color.FromArgb(24, 26, 32);
-            panelCmd.Visible = false;
-            Controls.Add(panelCmd);
-
             panelFiles = new Panel();
             panelFiles.Name = "panelFiles";
-            panelFiles.Location = new Point(12, 114);
-            panelFiles.Size = new Size(776, 562);
-            panelFiles.BackColor = Color.FromArgb(24, 26, 32);
-            panelFiles.Visible = false;
-            Controls.Add(panelFiles);
-
             panelAi = new Panel();
             panelAi.Name = "panelAi";
-            panelAi.Location = new Point(12, 114);
-            panelAi.Size = new Size(776, 562);
-            panelAi.BackColor = Color.FromArgb(24, 26, 32);
-            panelAi.Visible = false;
-            Controls.Add(panelAi);
 
             InitializeCarPlayPage();
-
-            StyleButton(btnNavLink, "① U 盘 / SSH 通道", 12, 82, 148, 28);
-            btnNavLink.UseVisualStyleBackColor = false;
-            btnNavLink.Click += (s, e) => SwitchPage(false);
-            Controls.Add(btnNavLink);
-            StyleButton(btnNavCfg, "② 车机配置开关", 166, 82, 148, 28);
-            btnNavCfg.UseVisualStyleBackColor = false;
-            btnNavCfg.Click += (s, e) => SwitchPage(true);
-            Controls.Add(btnNavCfg);
-
-            StyleButton(btnNavCmd, "③ 自定义命令", 320, 82, 148, 28);
-            btnNavCmd.UseVisualStyleBackColor = false;
-            btnNavCmd.Click += (s, e) => SwitchPage(2);
-            Controls.Add(btnNavCmd);
-
-            StyleButton(btnNavFiles, "④ 文件管理", 474, 82, 148, 28);
-            btnNavFiles.UseVisualStyleBackColor = false;
-            btnNavFiles.Click += (s, e) => SwitchPage(3);
-            Controls.Add(btnNavFiles);
-
-            StyleButton(btnNavAi, "⑤ AI 帮改", 628, 82, 148, 28);
-            btnNavAi.UseVisualStyleBackColor = false;
-            btnNavAi.Click += (s, e) => SwitchPage(4);
-            Controls.Add(btnNavAi);
-
-            StyleButton(btnNavCarPlay, "⑥ CarPlay部署", 782, 82, 148, 28);
-            btnNavCarPlay.UseVisualStyleBackColor = false;
-            btnNavCarPlay.Click += (s, e) => SwitchPage(5);
-            Controls.Add(btnNavCarPlay);
-
-            GroupBox grpNet = MakeGroup("1. 电脑网络（车机必须和电脑在同一个 Wi-Fi）", 4, 0, 768, 100);
-            grpLinkNet = grpNet;
-            Label l1 = MakeLabel("网卡", 16, 32, 40);
-            grpNet.Controls.Add(l1);
-            cmbNet.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbNet.Location = new Point(58, 28);
-            cmbNet.Width = 600;
-            cmbNet.BackColor = Color.FromArgb(38, 42, 52);
-            cmbNet.ForeColor = Color.White;
-            cmbNet.SelectedIndexChanged += (s, e) => UpdateNetInfo();
-            grpNet.Controls.Add(cmbNet);
-            StyleButton(btnRefreshNet, "刷新", 668, 26, 84, 28);
-            btnRefreshNet.Click += (s, e) => RefreshNetworks();
-            grpNet.Controls.Add(btnRefreshNet);
-            lblNetInfo.Location = new Point(18, 64);
-            lblNetInfo.Size = new Size(732, 28);
-            lblNetInfo.ForeColor = Color.FromArgb(150, 160, 178);
-            lblNetInfo.Text = "正在检测网卡...";
-            grpNet.Controls.Add(lblNetInfo);
-            panelLink.Controls.Add(grpNet);
-
-            GroupBox grpDisk = MakeGroup("2. 专用 U 盘（三种制作共用，制作按钮在下面第 4 区）", 4, 106, 768, 100);
-            grpLinkDisk = grpDisk;
-            Label l2 = MakeLabel("U 盘", 16, 32, 40);
-            grpDisk.Controls.Add(l2);
-            cmbDisk.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbDisk.Location = new Point(58, 28);
-            cmbDisk.Width = 600;
-            cmbDisk.BackColor = Color.FromArgb(38, 42, 52);
-            cmbDisk.ForeColor = Color.White;
-            cmbDisk.SelectedIndexChanged += (s, e) => UpdateDiskInfo();
-            grpDisk.Controls.Add(cmbDisk);
-            StyleButton(btnRefreshDisk, "刷新 U 盘", 668, 26, 84, 28);
-            btnRefreshDisk.Click += (s, e) => RefreshDisks();
-            grpDisk.Controls.Add(btnRefreshDisk);
-            lblDiskInfo.Location = new Point(18, 62);
-            lblDiskInfo.Size = new Size(732, 28);
-            lblDiskInfo.ForeColor = Color.FromArgb(150, 160, 178);
-            lblDiskInfo.Text = "300.12 以下只写末扇区；AMD / Atom 整盘覆盖 128 MiB（建议 8GB，实际≥128 MiB）";
-            grpDisk.Controls.Add(lblDiskInfo);
-            panelLink.Controls.Add(grpDisk);
-
-            GroupBox grpUsbTools = MakeGroup("3. U 盘维护（只适用于 300.12 以下所有系统盘）", 4, 212, 768, 48);
-            grpLinkUsbTools = grpUsbTools;
-            StyleButton(btnSectorCheck, "扇区检查", 16, 19, 96, 24);
-            btnSectorCheck.Click += (s, e) => OpenSectorCheckDialog();
-            grpUsbTools.Controls.Add(btnSectorCheck);
-
-            StyleButton(btnUsbRestore, "恢复 U 盘原扇区", 118, 19, 138, 24);
-            btnUsbRestore.BackColor = Color.FromArgb(66, 51, 33);
-            btnUsbRestore.FlatAppearance.BorderColor = Color.FromArgb(121, 91, 54);
-            btnUsbRestore.ForeColor = Color.FromArgb(255, 216, 168);
-            btnUsbRestore.Click += (s, e) => OpenUsbRestoreDialog();
-            grpUsbTools.Controls.Add(btnUsbRestore);
-
-            lblUsbMaint.Location = new Point(268, 23);
-            lblUsbMaint.Size = new Size(484, 22);
-            lblUsbMaint.ForeColor = Color.FromArgb(150, 160, 178);
-            lblUsbMaint.AutoEllipsis = true;
-            lblUsbMaint.Text = "当前 N-2：未检查（扇区检查只读，不会改动 U 盘）";
-            grpUsbTools.Controls.Add(lblUsbMaint);
-            panelLink.Controls.Add(grpUsbTools);
-
-            GroupBox grpOps = MakeGroup("4. 一键制作（按车机硬件选按钮；300.12 插车后等 5~10 秒）", 4, 266, 768, 146);
-            grpLinkOps = grpOps;
-            StyleButton(btnOneClick, "300.12 以下所有系统\r\n制作 U 盘并启动 SSH", 16, 22, 240, 46);
-            btnOneClick.BackColor = Color.FromArgb(36, 130, 78);
-            btnOneClick.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold);
-            btnOneClick.Click += async (s, e) => await OneClickAsync();
-            grpOps.Controls.Add(btnOneClick);
-
-            StyleButton(btnLvmMake, "300.12 AMD\r\n制作 LVM 触发盘（整盘写）", 264, 22, 240, 46);
-            btnLvmMake.BackColor = Color.FromArgb(70, 58, 34);
-            btnLvmMake.FlatAppearance.BorderColor = Color.FromArgb(150, 110, 55);
-            btnLvmMake.ForeColor = Color.FromArgb(255, 225, 170);
-            btnLvmMake.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold);
-            btnLvmMake.Click += async (s, e) => await LvmMakeAsync("amd");
-            grpOps.Controls.Add(btnLvmMake);
-
-            StyleButton(btnLvmAtom, "300.12 Atom\r\n制作 Atom 触发盘（整盘写）", 512, 22, 240, 46);
-            btnLvmAtom.BackColor = Color.FromArgb(28, 72, 98);
-            btnLvmAtom.FlatAppearance.BorderColor = Color.FromArgb(62, 150, 190);
-            btnLvmAtom.ForeColor = Color.FromArgb(195, 235, 255);
-            btnLvmAtom.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold);
-            btnLvmAtom.Click += async (s, e) => await LvmMakeAsync("atom");
-            grpOps.Controls.Add(btnLvmAtom);
-
-            StyleButton(btnStartOnly, "只启动 SSH 通道", 16, 76, 140, 28);
-            btnStartOnly.Click += async (s, e) => await StartOnlyAsync();
-            grpOps.Controls.Add(btnStartOnly);
-
-            StyleButton(btnSsh, "进入 Root SSH", 164, 76, 130, 28);
-            btnSsh.Enabled = false;
-            btnSsh.Click += (s, e) => OpenSshWindow();
-            grpOps.Controls.Add(btnSsh);
-
-            StyleButton(btnStatus, "检查状态", 302, 76, 110, 28);
-            btnStatus.Click += (s, e) => { RefreshStatus(); AppendLog("当前状态：" + BuildStatusText()); };
-            grpOps.Controls.Add(btnStatus);
-
-            StyleButton(btnLvmCheck, "300.12 AMD/Atom 盘检查", 420, 76, 184, 28);
-            btnLvmCheck.Click += (s, e) => LvmCheck();
-            grpOps.Controls.Add(btnLvmCheck);
-
-            StyleButton(btnStop, "停止后台服务", 612, 76, 124, 28);
-            btnStop.Click += (s, e) => StopServers();
-            grpOps.Controls.Add(btnStop);
-
-            lblStatus.Location = new Point(16, 108);
-            lblStatus.Size = new Size(720, 24);
-            lblStatus.ForeColor = Color.FromArgb(255, 190, 90);
-            lblStatus.Text = "正在初始化...";
-            grpOps.Controls.Add(lblStatus);
-            panelLink.Controls.Add(grpOps);
-
-            txtLog.Location = new Point(4, 424);
-            txtLog.Size = new Size(768, 78);
-            txtLog.Multiline = true;
-            txtLog.ReadOnly = true;
-            txtLog.ScrollBars = ScrollBars.Vertical;
-            txtLog.BackColor = Color.FromArgb(14, 16, 20);
-            txtLog.ForeColor = Color.FromArgb(210, 220, 235);
-            txtLog.Font = new Font("Consolas", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            panelLink.Controls.Add(txtLog);
-
-            Label avTip = new Label();
-            lblAvTip = avTip;
-            avTip.Text = "重要：杀毒软件（电脑管家/360/火绒）可能拦截 SSH 通道或把本程序当木马隔离。\r\n请先退出杀毒软件或把本程序加入信任区；300.12 AMD/Atom 制作盘插车时须 P 档、屏幕唤醒、只插这一块 U 盘。";
-            avTip.ForeColor = Color.FromArgb(255, 178, 86);
-            avTip.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
-            avTip.AutoSize = false;
-            avTip.Location = new Point(4, 508);
-            avTip.Size = new Size(768, 38);
-            panelLink.Controls.Add(avTip);
-
-            Label foot = new Label();
-            lblFoot = foot;
-            foot.Text = "用法：300.12 以下点左边绿色按钮；300.12 AMD 点中间黄色按钮；300.12 Atom 点右边蓝色按钮（整盘覆盖 128 MiB，建议专用 8GB U 盘）。\r\n插车：300.12 以下等 5~10 秒拔；300.12 AMD/Atom 须 P 档、车辆静止、屏幕点亮完全唤醒、只插这一块 U 盘，插车等 5~10 秒再拔。";
-            foot.ForeColor = Color.FromArgb(150, 160, 178);
-            foot.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular);
-            foot.AutoSize = false;
-            foot.Location = new Point(4, 540);
-            foot.Size = new Size(768, 54);
-            panelLink.Controls.Add(foot);
-
+            InitializeSmartTools();
+            BuildNewShell();
+            BuildNewHomePage();
             InitializeConfigPage();
             InitializeCmdPage();
             InitializeFilesPage();
@@ -637,10 +413,11 @@ namespace RootSSHCarPlay
             PostScaleConfigPage();
             PostScaleFilesPage();
             ApplyAiAfterScale();
+            ApplyNewPageTheme();
             responsiveReady = true;
             ApplyResponsiveLayout();
             Resize += (s, e) => { if (responsiveReady) ApplyResponsiveLayout(); };
-            SwitchPage(false);
+            SwitchPage(0);
 
             Load += (s, e) =>
             {
@@ -760,144 +537,21 @@ namespace RootSSHCarPlay
         void ApplyResponsiveLayout()
         {
             if (panelLink == null || panelConfig == null || panelLink.IsDisposed) return;
-            int w = Math.Max(ClientSize.Width, Sc(960));
-            int h = Math.Max(ClientSize.Height, Sc(740));
-            int margin = Sc(12);
-            int top = Sc(114);
-            int pw = Math.Max(Sc(936), w - margin * 2);
-            int ph = Math.Max(Sc(602), h - top - Sc(24));
-            SuspendLayout();
-            panelLink.Bounds = new Rectangle(margin, top, pw, ph);
-            panelConfig.Bounds = new Rectangle(margin, top, pw, ph);
-            panelCmd.Bounds = new Rectangle(margin, top, pw, ph);
-            if (panelFiles != null) panelFiles.Bounds = new Rectangle(margin, top, pw, ph);
-            if (panelAi != null) panelAi.Bounds = new Rectangle(margin, top, pw, ph);
-            if (panelCarPlay != null) panelCarPlay.Bounds = new Rectangle(margin, top, pw, ph);
-            LayoutCarStatusCard(w, margin);
-            if (lblTitle != null && lblAuthor != null)
-            {
-                int authorTop = lblTitle.Top + Math.Max(0, (lblTitle.Height - lblAuthor.Height) / 2) + Sc(1);
-                lblAuthor.Location = new Point(lblTitle.Right + Sc(18), authorTop);
-            }
-
-            int gx = Sc(4);
-            int gw = pw - Sc(8);
-            if (grpLinkNet != null)
-            {
-                grpLinkNet.Bounds = new Rectangle(gx, 0, gw, Sc(100));
-                btnRefreshNet.Location = new Point(gw - Sc(100), Sc(26));
-                btnRefreshNet.Size = new Size(Sc(84), Sc(28));
-                cmbNet.Location = new Point(Sc(58), Sc(28));
-                cmbNet.Width = Math.Max(Sc(80), gw - Sc(168));
-                lblNetInfo.Bounds = new Rectangle(Sc(18), Sc(64), Math.Max(Sc(100), gw - Sc(36)), Sc(28));
-            }
-            if (grpLinkDisk != null)
-            {
-                grpLinkDisk.Bounds = new Rectangle(gx, Sc(106), gw, Sc(100));
-                btnRefreshDisk.Location = new Point(gw - Sc(100), Sc(26));
-                btnRefreshDisk.Size = new Size(Sc(84), Sc(28));
-                cmbDisk.Location = new Point(Sc(58), Sc(28));
-                cmbDisk.Width = Math.Max(Sc(80), gw - Sc(168));
-                lblDiskInfo.Bounds = new Rectangle(Sc(18), Sc(62), Math.Max(Sc(100), gw - Sc(36)), Sc(28));
-            }
-            if (grpLinkUsbTools != null)
-            {
-                grpLinkUsbTools.Bounds = new Rectangle(gx, Sc(212), gw, Sc(48));
-                lblUsbMaint.Location = new Point(Sc(268), Sc(23));
-                lblUsbMaint.Size = new Size(Math.Max(Sc(80), gw - Sc(284)), Sc(22));
-            }
-            if (grpLinkOps != null)
-            {
-                grpLinkOps.Bounds = new Rectangle(gx, Sc(266), gw, Sc(146));
-                int bigGap = Sc(8);
-                int bigW = Math.Max(Sc(150), (gw - Sc(32) - bigGap * 2) / 3);
-                btnOneClick.Bounds = new Rectangle(Sc(16), Sc(22), bigW, Sc(46));
-                btnLvmMake.Bounds = new Rectangle(Sc(16) + bigW + bigGap, Sc(22), bigW, Sc(46));
-                btnLvmAtom.Bounds = new Rectangle(Sc(16) + (bigW + bigGap) * 2, Sc(22), bigW, Sc(46));
-                lblStatus.Location = new Point(Sc(16), Sc(108));
-                lblStatus.Size = new Size(Math.Max(Sc(100), gw - Sc(32)), Sc(24));
-            }
-            if (lblAvTip != null)
-            {
-                int tipH = Sc(38);
-                int tipY = ph - Sc(8) - Sc(54) - Sc(4) - tipH;
-                lblAvTip.Bounds = new Rectangle(gx, tipY, gw, tipH);
-            }
-            if (lblFoot != null)
-            {
-                int footH = Sc(54);
-                int footY = ph - Sc(8) - footH;
-                lblFoot.Bounds = new Rectangle(gx, footY, gw, footH);
-                txtLog.Location = new Point(gx, Sc(424));
-                int logBottom = (lblAvTip != null) ? lblAvTip.Top - Sc(6) : footY - Sc(6);
-                txtLog.Size = new Size(gw, Math.Max(Sc(56), logBottom - Sc(424)));
-            }
-
-            int cpW = panelConfig.Width;
-            int cpH = panelConfig.Height;
-            btnCfgRefresh.Location = new Point(cpW - Sc(94), Sc(2));
-            btnCfgRefresh.Size = new Size(Sc(84), Sc(28));
-            lblCfgCount.Location = new Point(cpW - Sc(288), Sc(36));
-            lblCfgCount.Size = new Size(Sc(280), Sc(20));
-            lblCfgStatus.Location = new Point(Sc(8), Sc(36));
-            lblCfgStatus.Size = new Size(Math.Max(Sc(120), cpW - Sc(288) - Sc(12)), Sc(20));
-
-            int detailH = Sc(158);
-            int detailY = cpH - detailH - Sc(4);
-            grpCfgDetail.Bounds = new Rectangle(Sc(4), detailY, cpW - Sc(8), detailH);
-            lvCfg.Location = new Point(Sc(8), Sc(60));
-            lvCfg.Size = new Size(cpW - Sc(16), Math.Max(Sc(120), detailY - Sc(6) - Sc(60)));
-
-            int dgW = grpCfgDetail.Width;
-            int rightX = dgW - Sc(270);
-            int leftW = Math.Max(Sc(160), rightX - Sc(28));
-            lblCfgKey.Bounds = new Rectangle(Sc(12), Sc(24), leftW, Sc(20));
-            lblCfgDesc.Bounds = new Rectangle(Sc(12), Sc(46), leftW, Sc(34));
-            lblCfgCurrent.Bounds = new Rectangle(Sc(12), Sc(82), leftW, Sc(20));
-            lblCfgBaseline.Bounds = new Rectangle(Sc(12), Sc(102), leftW, Sc(20));
-            btnCfgTrue.Location = new Point(rightX, Sc(24));
-            btnCfgTrue.Size = new Size(Sc(114), Sc(38));
-            btnCfgFalse.Location = new Point(rightX + Sc(122), Sc(24));
-            btnCfgFalse.Size = new Size(Sc(114), Sc(38));
-            txtCfgValue.Location = new Point(rightX, Sc(52));
-            txtCfgValue.Size = new Size(Sc(140), Sc(26));
-            btnCfgSetValue.Location = new Point(rightX + Sc(146), Sc(52));
-            btnCfgSetValue.Size = new Size(Sc(90), Sc(26));
-            lblCfgReadOnly.Bounds = new Rectangle(rightX, Sc(28), Sc(236), Sc(44));
-            int bottomX = Sc(8);
-            int bottomY = Sc(122);
-            int bottomH = Sc(26);
-            int bottomGap = Sc(4);
-            btnCfgRestoreOne.Bounds = new Rectangle(bottomX, bottomY, Sc(112), bottomH);
-            bottomX += Sc(112) + bottomGap;
-            btnCfgRestoreAll.Bounds = new Rectangle(bottomX, bottomY, Sc(122), bottomH);
-            bottomX += Sc(122) + bottomGap;
-            btnCfgExport.Bounds = new Rectangle(bottomX, bottomY, Sc(84), bottomH);
-            bottomX += Sc(84) + bottomGap;
-            btnCfgAuto.Bounds = new Rectangle(bottomX, bottomY, Sc(112), bottomH);
-            bottomX += Sc(112) + bottomGap;
-            btnCfgAutoManage.Bounds = new Rectangle(bottomX, bottomY, Sc(110), bottomH);
-            bottomX += Sc(110) + bottomGap;
-            int noteX = bottomX + Sc(2);
-            lblCfgNote.Bounds = new Rectangle(noteX, Sc(118), Math.Max(Sc(80), dgW - noteX - Sc(8)), Sc(32));
-
             try
             {
-                int[] baseWidths = new int[] { 50, 236, 108, 238, 108 };
-                int total = 0;
-                for (int i = 0; i < lvCfg.Columns.Count && i < baseWidths.Length; i++)
+                if (WindowState == FormWindowState.Maximized)
                 {
-                    lvCfg.Columns[i].Width = Sc(baseWidths[i]);
-                    total += lvCfg.Columns[i].Width;
-                }
-                int extra = lvCfg.Width - total - Sc(30);
-                if (extra > 0 && lvCfg.Columns.Count >= 4)
-                {
-                    lvCfg.Columns[1].Width += extra / 2;
-                    lvCfg.Columns[3].Width += extra - extra / 2;
+                    Screen scr = Screen.FromControl(this);
+                    if (scr != null) MaximizedBounds = scr.WorkingArea;
                 }
             }
             catch { }
+            SuspendLayout();
+            LayoutNewShell();
+            LayoutNewHome();
+            int pw = uiContent.Width;
+            int ph = uiContent.Height;
+            ApplyConfigResponsiveLayout(pw, ph);
             ApplyCmdResponsiveLayout(pw, ph);
             ApplyFilesResponsiveLayout(pw, ph);
             ApplyAiResponsiveLayout(pw, ph);
@@ -1036,7 +690,7 @@ namespace RootSSHCarPlay
             {
                 lblDiskInfo.Text = "已检测到 " + lvmMsg + "；可直接插车，或点下方 300.12 AMD/Atom 按钮重新制作";
                 ResetUsbMaintenanceHint();
-                lblUsbMaint.Text = "300.12 整盘：本区扇区检查/恢复原扇区不适用";
+                lblUsbMaint.Text = "300.12 触发盘：点「300.12 还原 U 盘」清空并格式化；老系统扇区按钮不适用";
                 return;
             }
             lblDiskInfo.Text = string.Format("真实总扇区 {0}，300.12 以下系统目标 LBA = {1}（N-2）；300.12 AMD/Atom 点下方按钮整盘写", total, lba);
@@ -1246,6 +900,7 @@ namespace RootSSHCarPlay
             lblStatus.Text = BuildStatusText();
             lblStatus.ForeColor = channelReady ? Color.FromArgb(90, 215, 130) : (IsPortListening(PORT_HTTP) || IsPortListening(PORT_REV) ? Color.FromArgb(255, 190, 90) : Color.FromArgb(160, 170, 188));
             btnSsh.Enabled = channelReady && !busy;
+            UpdateNewUiStatusLabels(channelReady);
             UpdateCarStatusCard();
             UpdateCarPlayButtons();
         }
@@ -1278,6 +933,8 @@ namespace RootSSHCarPlay
             btnLvmMake.Enabled = !b;
             btnLvmAtom.Enabled = !b;
             btnLvmCheck.Enabled = !b;
+            if (btnLvmRestore != null) btnLvmRestore.Enabled = !b;
+            if (btnHealth != null) btnHealth.Enabled = !b && !healthDialogOpen;
             btnOneClick.Enabled = !b;
             btnStartOnly.Enabled = !b;
             btnStop.Enabled = !b;
@@ -2327,8 +1984,14 @@ namespace RootSSHCarPlay
                     string lvmTest = LvmUsb.SelfTest(runtimeDir);
                     sb.AppendLine("lvm_test=" + lvmTest);
                     bool lvmOk = lvmTest.StartsWith("ok=True", StringComparison.Ordinal);
+                    string smartTest = MainForm.SmartToolsSelfTest();
+                    sb.AppendLine("smart_tools_test=" + smartTest);
+                    bool smartOk = smartTest.StartsWith("ok=True", StringComparison.Ordinal);
+                    string captureTest = MainForm.CaptureSelfTest();
+                    sb.AppendLine("capture_test=" + captureTest);
+                    bool captureOk = captureTest.StartsWith("ok=True", StringComparison.Ordinal);
                     File.WriteAllText(outPath, sb.ToString(), new UTF8Encoding(false));
-                    code = (tokens && keysOk && runtimeReady && payloadOk && rejectNl && rejectLong && nets.Count >= 1 && cinfo.Ok && licenseOk && usbToolsOk && lvmOk && parseCompatOk && (sampleRows == 0 || sampleRows >= 6000)) ? 0 : 1;
+                    code = (tokens && keysOk && runtimeReady && payloadOk && rejectNl && rejectLong && nets.Count >= 1 && cinfo.Ok && licenseOk && usbToolsOk && lvmOk && parseCompatOk && smartOk && captureOk && (sampleRows == 0 || sampleRows >= 6000)) ? 0 : 1;
                 }
                 catch (Exception ex)
                 {
@@ -2507,6 +2170,86 @@ namespace RootSSHCarPlay
                 catch (Exception ex)
                 {
                     try { File.WriteAllText(uiOut, "UI_ERROR " + ex.ToString(), Encoding.UTF8); } catch { }
+                    Environment.ExitCode = 3;
+                }
+                return;
+            }
+
+            if (args != null && args.Length > 0 && args[0] == "--smarttest")
+            {
+                string smartDir = AppDomain.CurrentDomain.BaseDirectory;
+                string smartOut = Path.Combine(smartDir, "rootssh_smarttest.txt");
+                try
+                {
+                    try { SetProcessDPIAware(); } catch { }
+                    RuntimePack.EnsureExtracted();
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+                    MainForm f = new MainForm();
+                    string smartInfo = "NOT_RUN";
+                    System.Windows.Forms.Timer st = new System.Windows.Forms.Timer();
+                    st.Interval = 6000;
+                    st.Tick += (s, e) =>
+                    {
+                        st.Stop();
+                        try
+                        {
+                            Action<string> shot = delegate(string fileName)
+                            {
+                                Rectangle rc = f.Bounds;
+                                using (Bitmap bmp = new Bitmap(rc.Width, rc.Height))
+                                {
+                                    using (Graphics g = Graphics.FromImage(bmp))
+                                        g.CopyFromScreen(rc.Location, Point.Empty, rc.Size);
+                                    bmp.Save(Path.Combine(smartDir, fileName), ImageFormat.Png);
+                                }
+                            };
+                            shot("smart_main.png");
+                            f.SwitchToCarPlayPageForTest();
+                            f.Refresh();
+                            Application.DoEvents();
+                            Thread.Sleep(300);
+                            Application.DoEvents();
+                            shot("smart_carplay.png");
+                            smartInfo = "cp_snap=" + f.CarPlayUiSnapshotForTest();
+                            f.SwitchToCmdPageForTest();
+                            f.Refresh();
+                            Application.DoEvents();
+                            Thread.Sleep(200);
+                            Application.DoEvents();
+                            shot("smart_cmd.png");
+                            f.SwitchToConfigPageForTest();
+                            f.Refresh();
+                            Application.DoEvents();
+                            Thread.Sleep(200);
+                            Application.DoEvents();
+                            shot("smart_config.png");
+                            f.SwitchToFilesPageForTest();
+                            f.Refresh();
+                            Application.DoEvents();
+                            Thread.Sleep(200);
+                            Application.DoEvents();
+                            shot("smart_files.png");
+                            f.SwitchToAiPageForTest();
+                            f.Refresh();
+                            Application.DoEvents();
+                            Thread.Sleep(200);
+                            Application.DoEvents();
+                            shot("smart_ai.png");
+                            smartInfo += " health=" + f.RunHealthChecksForTest();
+                            File.WriteAllText(Path.Combine(smartDir, "rootssh_carplay_ops_debug.sh"), MainForm.DumpCarPlayOpsScriptForTest(), new UTF8Encoding(false));
+                        }
+                        catch (Exception exShot) { smartInfo = "SMART_ERROR " + exShot.ToString(); }
+                        f.Close();
+                    };
+                    f.Shown += (s, e) => { f.TopMost = true; f.Activate(); st.Start(); };
+                    Application.Run(f);
+                    File.WriteAllText(smartOut, "SMART_OK " + smartInfo, new UTF8Encoding(false));
+                    Environment.ExitCode = smartInfo.StartsWith("SMART_ERROR") ? 4 : 0;
+                }
+                catch (Exception ex)
+                {
+                    try { File.WriteAllText(smartOut, "SMART_FATAL " + ex.ToString(), Encoding.UTF8); } catch { }
                     Environment.ExitCode = 3;
                 }
                 return;

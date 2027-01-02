@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -16,18 +16,21 @@ namespace RootSSHCarPlay
         const string CarPlayPayloadResource = "carplay_payload.tar.gz";
 
         Panel panelCarPlay = new Panel();
-        Button btnNavCarPlay = new Button();
-        GroupBox grpCpMain = new GroupBox();
-        GroupBox grpCpLog = new GroupBox();
+        UiButton btnNavCarPlay = new UiButton();
+        UiCard grpCpMain = new UiCard();
+        UiCard grpCpLog = new UiCard();
         Label lblCpSteps = new Label();
         Label lblCpCompat = new Label();
         Label lblCpState = new Label();
-        Button btnCpInstall = new Button();
-        Button btnCpCheck = new Button();
+        UiButton btnCpInstall = new UiButton();
+        UiButton btnCpCheck = new UiButton();
+        UiButton btnCpRollback = new UiButton();
+        UiButton btnCpUninstall = new UiButton();
         TextBox txtCpLog = new TextBox();
         volatile bool cpBusy = false;
         bool cpStatusChecking = false;
         bool cpStatusFetched = false;
+        bool cpUninstalled = false;
 
         class CarPlayHealth
         {
@@ -66,103 +69,288 @@ namespace RootSSHCarPlay
             public string Message = "";
         }
 
+        UiCard cpStatusCard = null;
+        UiCard cpDangerCard = null;
+        UiCard cpIncludedCard = null;
+        UiBadge cpInstallBadge = null;
+        UiBadge cpHealthBadge = null;
+        UiBadge cpIncludedBadge = null;
+        Label[] cpHealthVals = new Label[4];
+        UiCard[] cpMiniSteps = new UiCard[3];
+
         void InitializeCarPlayPage()
         {
+            panelCarPlay.Controls.Clear();
             panelCarPlay.Name = "panelCarPlay";
-            panelCarPlay.Location = new Point(12, 114);
-            panelCarPlay.Size = new Size(776, 562);
-            panelCarPlay.BackColor = Color.FromArgb(24, 26, 32);
-            panelCarPlay.Visible = false;
-            Controls.Add(panelCarPlay);
+            panelCarPlay.BackColor = UiTheme.Bg;
 
-            grpCpMain = MakeGroup("CarPlay 一键部署（支持 300.12 以下所有系统）", 4, 0, 768, 244);
+            grpCpMain = UiMakeCard(UiTheme.Panel, UiTheme.Line, 16);
             panelCarPlay.Controls.Add(grpCpMain);
 
-            lblCpSteps = new Label();
-            lblCpSteps.AutoSize = false;
-            lblCpSteps.Location = new Point(14, 24);
-            lblCpSteps.Size = new Size(738, 98);
-            lblCpSteps.ForeColor = Color.FromArgb(205, 214, 230);
-            lblCpSteps.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular);
-            lblCpSteps.Text =
-                "使用方法（全程自动，新手照做即可）：\r\n" +
-                "① 去「① U 盘 / SSH 通道」页做盘：300.12 以下点绿色按钮，插车 5~10 秒拔；300.12 点黄色按钮，P 档+屏幕点亮+只插此 U 盘，插车等 5~10 秒再拔。\r\n" +
-                "② 等本页顶部车机状态变成「已连通」（在线变绿）。\r\n" +
-                "③ 回到本页，点下面绿色大按钮【一键安装 / 更新 CarPlay】，等进度显示完成即可。\r\n" +
-                "以后每次车机重启：把同一个 U 盘再插一次，CarPlay、蓝牙、热点会自动启动。";
+            UiBadge cpIcon = new UiBadge();
+            cpIcon.Text = "◎";
+            cpIcon.Name = "cpIcon";
+            cpIcon.FillColor = Color.FromArgb(14, 44, 34);
+            cpIcon.BorderColor = Color.FromArgb(31, 92, 68);
+            cpIcon.TextColor = UiTheme.Green;
+            cpIcon.BackColor = UiTheme.Panel;
+            cpIcon.Font = UiTheme.Font(13f, FontStyle.Bold);
+            cpIcon.Radius = 10;
+            grpCpMain.Controls.Add(cpIcon);
+
+            Label cpTitle = UiLabel("CarPlay 一键安装 / 更新", 12.5f, FontStyle.Bold, UiTheme.Text, UiTheme.Panel);
+            cpTitle.Name = "cpTitle";
+            grpCpMain.Controls.Add(cpTitle);
+
+            cpInstallBadge = new UiBadge();
+            cpInstallBadge.Text = "等待连接";
+            cpInstallBadge.Dot = true;
+            cpInstallBadge.FillColor = Color.FromArgb(30, 27, 17);
+            cpInstallBadge.BorderColor = Color.FromArgb(83, 69, 30);
+            cpInstallBadge.TextColor = UiTheme.Yellow;
+            cpInstallBadge.BackColor = UiTheme.Panel;
+            cpInstallBadge.Font = UiTheme.Font(7.4f, FontStyle.Bold);
+            grpCpMain.Controls.Add(cpInstallBadge);
+
+            lblCpSteps = UiLabel("车机连上后点下面的大按钮开始安装。安装过程中不要拔 U 盘，也不要关闭窗口。\r\n先去第 1 页做 U 盘并插车 5~10 秒拔下，等顶部显示「车机在线」再回来点按钮。", 8f, FontStyle.Regular, UiTheme.Muted, UiTheme.Panel);
             grpCpMain.Controls.Add(lblCpSteps);
 
-            lblCpCompat = new Label();
-            lblCpCompat.AutoSize = false;
-            lblCpCompat.Location = new Point(14, 126);
-            lblCpCompat.Size = new Size(738, 22);
-            lblCpCompat.ForeColor = Color.FromArgb(255, 190, 110);
-            lblCpCompat.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Bold);
-            lblCpCompat.Text = "适配说明：U 盘制作支持 300.12 以下所有系统；300.12 用黄色按钮，插车须 P 档、屏幕点亮、只插一块 U 盘，等 5~10 秒；异常可用 AI 模式调试。";
-            grpCpMain.Controls.Add(lblCpCompat);
+            lblCpState = UiLabel("状态：等待 SSH 通道连接…", 8.8f, FontStyle.Bold, UiTheme.Orange, UiTheme.Panel);
+            lblCpState.AutoEllipsis = true;
+            grpCpMain.Controls.Add(lblCpState);
 
-            StyleButton(btnCpInstall, "一键安装 / 更新 CarPlay", 16, 154, 390, 52);
-            btnCpInstall.BackColor = Color.FromArgb(36, 130, 78);
-            btnCpInstall.FlatAppearance.BorderColor = Color.FromArgb(92, 190, 135);
-            btnCpInstall.ForeColor = Color.White;
-            btnCpInstall.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold);
+            StyleButton(btnCpInstall, "一键安装 / 更新 CarPlay", 0, 0, 230, 38);
+            UiSetButton(btnCpInstall, "⚡  一键安装 / 更新 CarPlay", UiTheme.Green, UiTheme.GreenText, UiTheme.Green, 10);
+            btnCpInstall.Font = UiTheme.Font(9.5f, FontStyle.Bold);
             btnCpInstall.Enabled = false;
             btnCpInstall.Click += async (s, e) => await InstallCarPlayAsync();
             grpCpMain.Controls.Add(btnCpInstall);
 
-            StyleButton(btnCpCheck, "检查运行状态", 420, 154, 150, 52);
-            btnCpCheck.Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Regular);
+            StyleButton(btnCpCheck, "检查是否正常", 0, 0, 140, 38);
+            UiSetButton(btnCpCheck, "✓  检查是否正常", Color.FromArgb(16, 32, 41), Color.FromArgb(205, 228, 240), UiTheme.Line, 10);
+            btnCpCheck.Font = UiTheme.Font(8.8f, FontStyle.Bold);
             btnCpCheck.Enabled = false;
             btnCpCheck.Click += async (s, e) => await RefreshCarPlayStatusAsync(false);
             grpCpMain.Controls.Add(btnCpCheck);
 
-            lblCpState = new Label();
-            lblCpState.AutoSize = false;
-            lblCpState.AutoEllipsis = true;
-            lblCpState.Location = new Point(16, 212);
-            lblCpState.Size = new Size(736, 24);
-            lblCpState.ForeColor = Color.FromArgb(255, 190, 90);
-            lblCpState.Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Bold);
-            lblCpState.Text = "状态：等待 SSH 通道连接…";
-            grpCpMain.Controls.Add(lblCpState);
+            lblCpCompat = UiLabel("适配：300.12 以下所有系统；300.12 用黄色按钮，插车须 P 档、屏幕点亮、只插一块 U 盘，等 5~10 秒。", 7.3f, FontStyle.Regular, UiTheme.Orange, UiTheme.Panel);
+            grpCpMain.Controls.Add(lblCpCompat);
 
-            grpCpLog = MakeGroup("部署进度与结果", 4, 252, 768, 306);
+            string[] miniTitles = new string[] { "连上车机", "安装 CarPlay", "启动服务" };
+            string[] miniDescs = new string[] { "顶部显示在线", "一键自动完成", "蓝牙、热点都恢复" };
+            for (int i = 0; i < 3; i++)
+            {
+                UiCard mc = UiMakeCard(Color.FromArgb(10, 21, 28), UiTheme.LineSoft, 9);
+                mc.BackColor = UiTheme.Panel;
+                grpCpMain.Controls.Add(mc);
+                cpMiniSteps[i] = mc;
+                UiBadge nb = new UiBadge();
+                nb.Text = (i + 1).ToString();
+                nb.FillColor = Color.FromArgb(12, 36, 30);
+                nb.BorderColor = Color.FromArgb(27, 70, 56);
+                nb.TextColor = UiTheme.Green;
+                nb.BackColor = mc.FillColor;
+                nb.Radius = 6;
+                nb.Name = "cpMiniNo" + i;
+                mc.Controls.Add(nb);
+                Label mt = UiLabel(miniTitles[i], 8f, FontStyle.Bold, UiTheme.Text, mc.FillColor);
+                mt.Name = "cpMiniT" + i;
+                mc.Controls.Add(mt);
+                Label md = UiLabel(miniDescs[i], 7f, FontStyle.Regular, UiTheme.Dim, mc.FillColor);
+                md.Name = "cpMiniD" + i;
+                mc.Controls.Add(md);
+            }
+
+            // 左侧下方：包含功能
+            cpIncludedCard = UiMakeCard(UiTheme.Panel, UiTheme.Line, 16);
+            panelCarPlay.Controls.Add(cpIncludedCard);
+            Label incTitle = UiLabel("这一版已经包含", 10f, FontStyle.Bold, UiTheme.Text, UiTheme.Panel);
+            incTitle.Name = "cpIncTitle";
+            cpIncludedCard.Controls.Add(incTitle);
+            cpIncludedBadge = new UiBadge();
+            cpIncludedBadge.Text = "最新版";
+            cpIncludedBadge.FillColor = Color.FromArgb(14, 42, 33);
+            cpIncludedBadge.BorderColor = Color.FromArgb(29, 88, 66);
+            cpIncludedBadge.TextColor = UiTheme.Green;
+            cpIncludedBadge.BackColor = UiTheme.Panel;
+            cpIncludedBadge.Font = UiTheme.Font(7.2f, FontStyle.Bold);
+            cpIncludedCard.Controls.Add(cpIncludedBadge);
+            string[] feats = new string[] {
+                "行车看全屏", "QtCar 防重启", "CarPlay 设置页",
+                "蓝牙 / 热点自动恢复", "一键修复", "车机状态查看"
+            };
+            for (int i = 0; i < feats.Length; i++)
+            {
+                Label f = UiLabel("✓  " + feats[i], 8f, FontStyle.Regular, UiTheme.Muted, UiTheme.Panel);
+                f.Name = "cpFeat" + i;
+                cpIncludedCard.Controls.Add(f);
+            }
+
+            // 左侧下方：部署日志
+            grpCpLog = UiMakeCard(UiTheme.Panel, UiTheme.Line, 16);
             panelCarPlay.Controls.Add(grpCpLog);
+            Label logTitle = UiLabel("部署进度与结果", 8.6f, FontStyle.Bold, UiTheme.Muted, UiTheme.Panel);
+            logTitle.Name = "cpLogTitle";
+            grpCpLog.Controls.Add(logTitle);
 
-            txtCpLog = new TextBox();
-            txtCpLog.Location = new Point(12, 24);
-            txtCpLog.Size = new Size(744, 270);
+            txtCpLog.Parent = null;
             txtCpLog.Multiline = true;
             txtCpLog.ReadOnly = true;
             txtCpLog.ScrollBars = ScrollBars.Vertical;
-            txtCpLog.BackColor = Color.FromArgb(14, 16, 20);
-            txtCpLog.ForeColor = Color.FromArgb(210, 220, 235);
-            txtCpLog.Font = new Font("Consolas", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            txtCpLog.BorderStyle = BorderStyle.None;
+            txtCpLog.BackColor = UiTheme.Panel3;
+            txtCpLog.ForeColor = Color.FromArgb(169, 189, 199);
+            txtCpLog.Font = UiTheme.Mono(8.2f, FontStyle.Regular);
             txtCpLog.Text = "[CarPlay 一键部署] U 盘制作支持 300.12 以下所有系统；300.12 请用「300.12 系统」制作 LVM 触发盘（整盘写 128 MiB，插车须 P 档、屏幕点亮并完全唤醒、只插这一块 U 盘，等 5~10 秒再拔）。\r\n等待 SSH 通道连接。请先按上方三步说明操作。\r\n";
             grpCpLog.Controls.Add(txtCpLog);
+
+            // 右侧：状态卡
+            cpStatusCard = UiMakeCard(UiTheme.Panel, UiTheme.Line, 16);
+            panelCarPlay.Controls.Add(cpStatusCard);
+            Label hsTitle = UiLabel("现在好不好用？", 10f, FontStyle.Bold, UiTheme.Text, UiTheme.Panel);
+            hsTitle.Name = "cpHsTitle";
+            cpStatusCard.Controls.Add(hsTitle);
+            cpHealthBadge = new UiBadge();
+            cpHealthBadge.Text = "等待连接";
+            cpHealthBadge.FillColor = Color.FromArgb(16, 30, 38);
+            cpHealthBadge.BorderColor = UiTheme.Line;
+            cpHealthBadge.TextColor = UiTheme.Muted;
+            cpHealthBadge.BackColor = UiTheme.Panel;
+            cpHealthBadge.Font = UiTheme.Font(7.1f, FontStyle.Bold);
+            cpStatusCard.Controls.Add(cpHealthBadge);
+            string[] hNames = new string[] { "CarPlay 已启动", "蓝牙已连上", "Wi-Fi 热点已开", "下次启动自动" };
+            for (int i = 0; i < 4; i++)
+            {
+                Label hDot = UiLabel("●", 7.5f, FontStyle.Regular, UiTheme.Dim, UiTheme.Panel);
+                hDot.Name = "cpHDot" + i;
+                cpStatusCard.Controls.Add(hDot);
+                Label hName = UiLabel(hNames[i], 8f, FontStyle.Regular, UiTheme.Muted, UiTheme.Panel);
+                hName.Name = "cpHName" + i;
+                cpStatusCard.Controls.Add(hName);
+                Label hVal = UiLabel("等待连车机", 7.8f, FontStyle.Bold, UiTheme.Dim, UiTheme.Panel);
+                hVal.Name = "cpHVal" + i;
+                hVal.TextAlign = ContentAlignment.MiddleRight;
+                cpStatusCard.Controls.Add(hVal);
+                cpHealthVals[i] = hVal;
+            }
+
+            // 右侧：回退 / 卸载
+            cpDangerCard = UiMakeCard(UiTheme.Panel, UiTheme.Line, 16);
+            panelCarPlay.Controls.Add(cpDangerCard);
+            Label dTitle = UiLabel("装坏了？可以退回去", 10f, FontStyle.Bold, UiTheme.Text, UiTheme.Panel);
+            dTitle.Name = "cpDangerTitle";
+            cpDangerCard.Controls.Add(dTitle);
+            Label dDesc = UiLabel("恢复到安装前的版本，或者把 CarPlay 卸载干净。", 7.8f, FontStyle.Regular, UiTheme.Muted, UiTheme.Panel);
+            dDesc.Name = "cpDangerDesc";
+            cpDangerCard.Controls.Add(dDesc);
+
+            StyleButton(btnCpRollback, "回退上一版", 0, 0, 120, 30);
+            UiSetButton(btnCpRollback, "↶  回退上一版", Color.FromArgb(38, 31, 14), UiTheme.Yellow, Color.FromArgb(88, 73, 30), 8);
+            btnCpRollback.Font = UiTheme.Font(8.2f, FontStyle.Bold);
+            btnCpRollback.Enabled = false;
+            btnCpRollback.Click += async (s, e) => await RollbackCarPlayAsync();
+            cpDangerCard.Controls.Add(btnCpRollback);
+
+            StyleButton(btnCpUninstall, "卸载 CarPlay", 0, 0, 140, 30);
+            UiSetButton(btnCpUninstall, "卸载 CarPlay", Color.FromArgb(47, 22, 26), Color.FromArgb(255, 188, 194), Color.FromArgb(86, 42, 50), 8);
+            btnCpUninstall.Font = UiTheme.Font(8.2f, FontStyle.Bold);
+            btnCpUninstall.Enabled = false;
+            btnCpUninstall.Click += async (s, e) => await UninstallCarPlayAsync();
+            cpDangerCard.Controls.Add(btnCpUninstall);
+
+            Label dNote = UiLabel("只退 CarPlay 服务，不会重启车机；保留 SSH、配对记录和自动备份。", 7.2f, FontStyle.Regular, UiTheme.Dim, UiTheme.Panel);
+            dNote.Name = "cpDangerNote";
+            cpDangerCard.Controls.Add(dNote);
         }
 
         void ApplyCarPlayResponsiveLayout(int pw, int ph)
         {
-            if (panelCarPlay == null || grpCpMain == null || txtCpLog == null) return;
-            int gx = Sc(4);
-            int gw = Math.Max(Sc(700), pw - Sc(8));
-            int mainH = Sc(244);
-            grpCpMain.Bounds = new Rectangle(gx, 0, gw, mainH);
+            if (panelCarPlay == null || grpCpMain == null) return;
+            int gap = Sc(12);
+            int rightW = Math.Max(Sc(240), Math.Min(Sc(292), (int)(pw * 0.32)));
+            int leftW = Math.Max(Sc(340), pw - rightW - gap);
+            int pad = Sc(16);
+            int mainH = Sc(236);
+            grpCpMain.Bounds = new Rectangle(0, 0, leftW, mainH);
 
-            int innerW = gw - Sc(32);
-            lblCpSteps.Bounds = new Rectangle(Sc(14), Sc(24), innerW, Sc(98));
-            lblCpCompat.Bounds = new Rectangle(Sc(14), Sc(126), innerW, Sc(22));
+            Control icon = FindFirst(grpCpMain, "cpIcon");
+            if (icon != null) icon.Bounds = new Rectangle(pad, Sc(12), Sc(38), Sc(38));
+            Label cpTitle = FindFirst(grpCpMain, "cpTitle") as Label;
+            if (cpTitle != null) cpTitle.Bounds = new Rectangle(pad + Sc(48), Sc(13), leftW - pad * 2 - Sc(110), Sc(22));
+            if (cpInstallBadge != null) cpInstallBadge.Bounds = new Rectangle(leftW - pad - Sc(76), Sc(16), Sc(76), Sc(24));
+            lblCpSteps.Bounds = new Rectangle(pad, Sc(54), leftW - pad * 2, Sc(36));
+            lblCpState.Bounds = new Rectangle(pad, Sc(90), leftW - pad * 2, Sc(22));
+            btnCpInstall.Bounds = new Rectangle(pad, Sc(116), Math.Max(Sc(170), Math.Min(Sc(240), leftW - pad * 2 - Sc(146))), Sc(36));
+            btnCpCheck.Bounds = new Rectangle(btnCpInstall.Right + Sc(8), Sc(116), Sc(138), Sc(36));
+            lblCpCompat.Bounds = new Rectangle(pad, Sc(158), leftW - pad * 2, Sc(18));
 
-            int btnW = Math.Max(Sc(300), Math.Min(Sc(390), innerW - Sc(180)));
-            btnCpInstall.Bounds = new Rectangle(Sc(16), Sc(154), btnW, Sc(52));
-            btnCpCheck.Bounds = new Rectangle(btnCpInstall.Right + Sc(12), Sc(154), Sc(150), Sc(52));
-            lblCpState.Bounds = new Rectangle(Sc(16), Sc(212), innerW, Sc(24));
+            int miniGap = Sc(7);
+            int miniW = (leftW - pad * 2 - miniGap * 2) / 3;
+            int miniY = Sc(182);
+            int miniH = Sc(40);
+            for (int i = 0; i < 3; i++)
+            {
+                UiCard mc = cpMiniSteps[i];
+                mc.Bounds = new Rectangle(pad + i * (miniW + miniGap), miniY, miniW, miniH);
+                Control nb = FindFirst(mc, "cpMiniNo" + i);
+                if (nb != null) nb.Bounds = new Rectangle(Sc(7), Sc(9), Sc(22), Sc(22));
+                Control mt = FindFirst(mc, "cpMiniT" + i);
+                if (mt != null) mt.Bounds = new Rectangle(Sc(35), Sc(5), miniW - Sc(40), Sc(16));
+                Control md = FindFirst(mc, "cpMiniD" + i);
+                if (md != null) md.Bounds = new Rectangle(Sc(35), Sc(21), miniW - Sc(40), Sc(14));
+            }
 
-            int logY = mainH + Sc(8);
-            int logH = Math.Max(Sc(180), ph - logY - Sc(2));
-            grpCpLog.Bounds = new Rectangle(gx, logY, gw, logH);
-            txtCpLog.Bounds = new Rectangle(Sc(12), Sc(24), Math.Max(Sc(200), gw - Sc(24)), Math.Max(Sc(80), logH - Sc(36)));
+            int incY = mainH + gap;
+            int incH = Sc(130);
+            cpIncludedCard.Bounds = new Rectangle(0, incY, leftW, incH);
+            Label incTitle = FindFirst(cpIncludedCard, "cpIncTitle") as Label;
+            if (incTitle != null) incTitle.Bounds = new Rectangle(pad, Sc(10), Sc(150), Sc(20));
+            if (cpIncludedBadge != null) cpIncludedBadge.Bounds = new Rectangle(leftW - pad - Sc(54), Sc(11), Sc(54), Sc(18));
+            int colW = (leftW - pad * 2) / 2;
+            for (int i = 0; i < 6; i++)
+            {
+                Control f = FindFirst(cpIncludedCard, "cpFeat" + i);
+                if (f == null) continue;
+                int col = i % 2, row = i / 2;
+                f.Bounds = new Rectangle(pad + col * colW, Sc(40) + row * Sc(28), colW - Sc(8), Sc(22));
+            }
+
+            int logY = incY + incH + gap;
+            int logH = Math.Max(Sc(110), ph - logY);
+            grpCpLog.Bounds = new Rectangle(0, logY, leftW, logH);
+            Label logTitle = FindFirst(grpCpLog, "cpLogTitle") as Label;
+            if (logTitle != null) logTitle.Bounds = new Rectangle(pad, Sc(8), Sc(140), Sc(16));
+            txtCpLog.Bounds = new Rectangle(pad, Sc(28), Math.Max(Sc(120), leftW - pad * 2), Math.Max(Sc(50), logH - Sc(38)));
+
+            int rx = leftW + gap;
+            int statusH = Sc(160);
+            cpStatusCard.Bounds = new Rectangle(rx, 0, rightW, statusH);
+            Label hsTitle = FindFirst(cpStatusCard, "cpHsTitle") as Label;
+            if (hsTitle != null) hsTitle.Bounds = new Rectangle(pad, Sc(10), rightW - pad * 2 - Sc(62), Sc(20));
+            if (cpHealthBadge != null) cpHealthBadge.Bounds = new Rectangle(rightW - pad - Sc(58), Sc(12), Sc(58), Sc(18));
+            for (int i = 0; i < 4; i++)
+            {
+                Control hDot = FindFirst(cpStatusCard, "cpHDot" + i);
+                Control hName = FindFirst(cpStatusCard, "cpHName" + i);
+                Control hVal = cpHealthVals[i];
+                int ry = Sc(44) + i * Sc(26);
+                if (hDot != null) hDot.Bounds = new Rectangle(pad, ry - Sc(1), Sc(12), Sc(18));
+                if (hName != null) hName.Bounds = new Rectangle(pad + Sc(14), ry, rightW - pad * 2 - Sc(76), Sc(18));
+                if (hVal != null) hVal.Bounds = new Rectangle(rightW - pad - Sc(76), ry, Sc(76), Sc(18));
+            }
+
+            int dangerY = statusH + gap;
+            int dangerH = Sc(150);
+            cpDangerCard.Bounds = new Rectangle(rx, dangerY, rightW, dangerH);
+            Label dTitle = FindFirst(cpDangerCard, "cpDangerTitle") as Label;
+            if (dTitle != null) dTitle.Bounds = new Rectangle(pad, Sc(10), rightW - pad * 2, Sc(20));
+            Label dDesc = FindFirst(cpDangerCard, "cpDangerDesc") as Label;
+            if (dDesc != null) dDesc.Bounds = new Rectangle(pad, Sc(31), rightW - pad * 2, Sc(18));
+            int dbW = Math.Max(Sc(86), (rightW - pad * 2 - Sc(8)) / 2);
+            btnCpRollback.Bounds = new Rectangle(pad, Sc(56), dbW, Sc(32));
+            btnCpUninstall.Bounds = new Rectangle(pad + dbW + Sc(8), Sc(56), dbW, Sc(32));
+            Label dNote = FindFirst(cpDangerCard, "cpDangerNote") as Label;
+            if (dNote != null) dNote.Bounds = new Rectangle(pad, Sc(98), rightW - pad * 2, Sc(36));
         }
 
         internal void SwitchToCarPlayPageForTest()
@@ -188,7 +376,8 @@ namespace RootSSHCarPlay
                 if (!connected)
                 {
                     cpStatusFetched = false;
-                    SetCarPlayState("SSH 通道未连通：请先到「① U 盘 / SSH 通道」页点对应系统的制作按钮并插入 U 盘。", Color.FromArgb(255, 190, 90));
+                    SetCarPlayState("SSH 通道未连通：请先到「① 做 U 盘 / 连车机」页制作并插入 U 盘。", Color.FromArgb(255, 190, 90));
+                    UpdateCarPlayHealthUi(false, null);
                 }
                 else if (!cpStatusFetched)
                 {
@@ -198,15 +387,57 @@ namespace RootSSHCarPlay
             UpdateCarPlayButtons();
         }
 
+        void UpdateCarPlayHealthUi(bool connected, CarPlayHealth h)
+        {
+            if (IsDisposed || cpHealthVals == null) return;
+            if (InvokeRequired) { try { BeginInvoke(new Action<bool, CarPlayHealth>(UpdateCarPlayHealthUi), connected, h); } catch { } return; }
+            bool allOk = connected && h != null && h.Core && h.Bt && h.Ap;
+            if (cpHealthBadge != null)
+            {
+                cpHealthBadge.Text = !connected ? "等待连接" : (allOk ? "全部正常" : "部分正常");
+                if (!connected) cpHealthBadge.SetColors(UiTheme.Muted, Color.FromArgb(16, 30, 38), UiTheme.Line);
+                else if (allOk) cpHealthBadge.SetColors(UiTheme.Green, Color.FromArgb(13, 42, 32), Color.FromArgb(29, 92, 66));
+                else cpHealthBadge.SetColors(UiTheme.Yellow, Color.FromArgb(32, 28, 18), Color.FromArgb(86, 70, 30));
+            }
+            if (cpInstallBadge != null)
+            {
+                cpInstallBadge.Text = !connected ? "等待连接" : (cpBusy ? "运行中" : (allOk ? "运行正常" : "已连上车机"));
+                if (!connected) cpInstallBadge.SetColors(UiTheme.Yellow, Color.FromArgb(30, 27, 17), Color.FromArgb(83, 69, 30));
+                else if (allOk) cpInstallBadge.SetColors(UiTheme.Green, Color.FromArgb(13, 42, 32), Color.FromArgb(29, 92, 66));
+                else cpInstallBadge.SetColors(UiTheme.Yellow, Color.FromArgb(30, 27, 17), Color.FromArgb(83, 69, 30));
+            }
+            string[] vals = new string[4];
+            if (!connected || h == null) { vals[0] = "等待连车机"; vals[1] = "等待连车机"; vals[2] = "等待连车机"; vals[3] = "等待连车机"; }
+            else
+            {
+                vals[0] = h.Core ? "正常" : "未运行";
+                vals[1] = h.Bt ? "正常" : "未就绪";
+                vals[2] = h.Ap ? "正常" : "未就绪";
+                vals[3] = h.BootDone ? "已设置" : (h.Boot ? "启动中" : "未设置");
+            }
+            for (int i = 0; i < 4 && i < cpHealthVals.Length; i++)
+            {
+                if (cpHealthVals[i] == null) continue;
+                cpHealthVals[i].Text = vals[i];
+                bool ok = connected && h != null && vals[i] == "正常" || vals[i] == "已设置";
+                cpHealthVals[i].ForeColor = ok ? UiTheme.Green : (connected && h != null ? UiTheme.Yellow : UiTheme.Dim);
+                Control dot = FindFirst(cpStatusCard, "cpHDot" + i);
+                if (dot != null) dot.ForeColor = cpHealthVals[i].ForeColor;
+            }
+            if (cpStatusCard != null) cpStatusCard.Invalidate();
+        }
+
         void UpdateCarPlayButtons()
         {
             if (btnCpInstall == null || btnCpCheck == null) return;
             bool can = channelReady && !busy && !cpBusy && !cpStatusChecking;
             btnCpInstall.Enabled = can;
             btnCpCheck.Enabled = can;
+            if (btnCpRollback != null) btnCpRollback.Enabled = can;
+            if (btnCpUninstall != null) btnCpUninstall.Enabled = can;
             if (!cpBusy)
             {
-                string want = "一键安装 / 更新 CarPlay";
+                string want = cpUninstalled ? "重新安装 CarPlay" : "一键安装 / 更新 CarPlay";
                 if (btnCpInstall.Text != want) btnCpInstall.Text = want;
             }
         }
@@ -256,6 +487,7 @@ namespace RootSSHCarPlay
                     delegate(string st) { SafeCarPlayUi(delegate { SetCarPlayState(st, Color.FromArgb(255, 190, 90)); }); }
                 ));
                 if (res == null) res = new CarPlayInstallResult();
+                if (res.Ok) cpUninstalled = false;
                 if (res.Ok && !res.Partial)
                 {
                     SetCarPlayState("安装完成：CarPlay 已启动（蓝牙、热点正常）。", Color.FromArgb(120, 225, 150));
@@ -281,7 +513,6 @@ namespace RootSSHCarPlay
             finally
             {
                 cpBusy = false;
-                if (btnCpInstall != null && !btnCpInstall.IsDisposed) btnCpInstall.Text = "一键安装 / 更新 CarPlay";
                 UpdateCarPlayButtons();
             }
         }
@@ -301,21 +532,26 @@ namespace RootSSHCarPlay
                     return;
                 }
                 cpStatusFetched = true;
+                UpdateCarPlayHealthUi(true, h);
                 if (h.Core && h.Bt && h.Ap)
                 {
+                    cpUninstalled = false;
                     SetCarPlayState("已安装并运行中：CarPlay 已启动（蓝牙、热点正常）。", Color.FromArgb(120, 225, 150));
                 }
                 else if (h.Core)
                 {
+                    cpUninstalled = false;
                     SetCarPlayState("CarPlay 运行中：核心已启动，蓝牙或热点还在恢复。", Color.FromArgb(255, 205, 110));
                 }
                 else if (h.Installed)
                 {
+                    cpUninstalled = false;
                     SetCarPlayState("检测到已安装，但 CarPlay 当前没在运行：点绿色按钮重新安装即可恢复。", Color.FromArgb(255, 190, 90));
                 }
                 else
                 {
-                    SetCarPlayState("SSH 通道已连通，尚未安装：点绿色按钮【一键安装 / 更新 CarPlay】。", Color.FromArgb(120, 225, 150));
+                    cpUninstalled = true;
+                    SetCarPlayState("SSH 通道已连通，当前未安装 CarPlay：点绿色按钮【安装 / 重新安装 CarPlay】。", Color.FromArgb(120, 225, 150));
                 }
                 if (!auto)
                 {

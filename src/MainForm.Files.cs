@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -50,7 +50,7 @@ namespace RootSSHCarPlay
         }
 
         Panel panelFiles;
-        Button btnNavFiles = new Button();
+        UiButton btnNavFiles = new UiButton();
 
         Panel fmSide;
         Label lblFmSideTitle, lblFmSideTip;
@@ -2882,7 +2882,7 @@ namespace RootSSHCarPlay
             SwitchToFilesPageForTest();
             Application.DoEvents();
             if (panelFiles == null || !panelFiles.Visible) throw new Exception("文件管理页未显示");
-            if (btnNavFiles == null || btnNavFiles.Text.IndexOf("④", StringComparison.Ordinal) < 0) throw new Exception("④ 文件管理导航按钮未就绪");
+            if (btnNavFiles == null || (btnNavFiles.Text.IndexOf("传文件", StringComparison.Ordinal) < 0 && btnNavFiles.Text.IndexOf("④", StringComparison.Ordinal) < 0)) throw new Exception("④ 文件管理导航按钮未就绪");
             if (lvFm == null || lvFm.Columns.Count < 5) throw new Exception("文件列表列未初始化");
             if (btnFmUpload == null || btnFmNewFile == null || btnFmPerm == null || btnFmDelete == null) throw new Exception("文件操作按钮未初始化");
             if (fmCtxMenu == null || fmCtxMenu.Items.Count < 10) throw new Exception("右键菜单未初始化");

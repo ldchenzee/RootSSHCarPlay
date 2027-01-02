@@ -258,7 +258,7 @@ namespace RootSSHCarPlay
                 lblUsbMaint.ForeColor = Color.FromArgb(255, 176, 165);
                 return;
             }
-            lblUsbMaint.Text = "当前 N-2：未检查（点「扇区检查」读取真实末尾扇区）";
+            lblUsbMaint.Text = "当前 N-2：未检查（点「老系统检查」读取末尾扇区，只读）";
             lblUsbMaint.ForeColor = Color.FromArgb(150, 160, 178);
         }
 

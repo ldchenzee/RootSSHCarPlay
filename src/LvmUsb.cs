@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -627,6 +629,141 @@ namespace RootSSHCarPlay
                 return r;
             }
             finally { CloseHandle(hv); }
+        }
+
+        public static string BuildRestoreScript(int diskIndex)
+        {
+            if (diskIndex < 0) throw new ArgumentOutOfRangeException("diskIndex");
+            return "select disk " + diskIndex + "\r\n" +
+                "attributes disk clear readonly\r\n" +
+                "clean\r\n" +
+                "convert mbr\r\n" +
+                "create partition primary\r\n" +
+                "select partition 1\r\n" +
+                "format fs=exfat quick label=ROOTUSB\r\n" +
+                "assign\r\n" +
+                "exit\r\n";
+        }
+
+        public static string RestoreSelfTest()
+        {
+            try
+            {
+                string s = BuildRestoreScript(7);
+                bool ok = s.IndexOf("select disk 7\r\n", StringComparison.Ordinal) == 0
+                    && s.IndexOf("clean\r\n", StringComparison.Ordinal) > 0
+                    && s.IndexOf("format fs=exfat quick label=ROOTUSB\r\n", StringComparison.Ordinal) > 0
+                    && s.IndexOf("assign\r\n", StringComparison.Ordinal) > 0;
+                bool rejected = false;
+                try { BuildRestoreScript(-1); } catch { rejected = true; }
+                return "ok=" + (ok && rejected) + " exfat=1 clean=1 rejected=" + rejected;
+            }
+            catch (Exception ex) { return "ok=False " + ex.Message; }
+        }
+
+        // 把 300.12 整盘触发盘清空并还原成普通 exFAT U 盘。
+        // 只允许当前系统识别到的 USB 移动磁盘，绝不碰系统盘或内置硬盘。
+        public static LvmOpResult RestoreUsb(int diskIndex)
+        {
+            LvmOpResult r = new LvmOpResult();
+            try
+            {
+                if (diskIndex < 0) { r.Msg = "磁盘编号无效"; return r; }
+                int sys = DiskInfo.GetSystemDiskIndex();
+                if (diskIndex == sys || (sys < 0 && diskIndex == 0))
+                {
+                    r.Msg = "为安全已取消：不能操作系统盘或内置磁盘";
+                    return r;
+                }
+                bool skipped;
+                List<DiskInfo> usbs = DiskInfo.GetUsbDisks(out skipped);
+                DiskInfo target = null;
+                foreach (DiskInfo d in usbs) if (d.Index == diskIndex) { target = d; break; }
+                if (target == null)
+                {
+                    r.Msg = "选中的磁盘不在 USB 移动磁盘列表里，为安全已取消（请重新插拔 U 盘并刷新）";
+                    return r;
+                }
+                string script = BuildRestoreScript(diskIndex);
+                string tmp = Path.Combine(Path.GetTempPath(), "rootssh_restore_" + Guid.NewGuid().ToString("N") + ".txt");
+                string output = "";
+                int rc = -1;
+                DateTime deadline = DateTime.Now.AddSeconds(120);
+                try
+                {
+                    File.WriteAllText(tmp, script, Encoding.ASCII);
+                    ProcessStartInfo psi = new ProcessStartInfo("diskpart.exe", "/s \"" + tmp + "\"");
+                    psi.UseShellExecute = false;
+                    psi.CreateNoWindow = true;
+                    psi.RedirectStandardOutput = true;
+                    psi.RedirectStandardError = true;
+                    StringBuilder so = new StringBuilder();
+                    StringBuilder se = new StringBuilder();
+                    using (Process p = new Process())
+                    {
+                        p.StartInfo = psi;
+                        p.OutputDataReceived += delegate(object s, DataReceivedEventArgs e) { if (e.Data != null) so.AppendLine(e.Data); };
+                        p.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e) { if (e.Data != null) se.AppendLine(e.Data); };
+                        p.Start();
+                        p.BeginOutputReadLine();
+                        p.BeginErrorReadLine();
+                        while (!p.WaitForExit(300))
+                        {
+                            if (DateTime.Now > deadline)
+                            {
+                                try { p.Kill(); } catch { }
+                                r.Msg = "还原超时（磁盘可能被其他程序占用）；请关闭资源管理器窗口和杀毒软件后重试";
+                                return r;
+                            }
+                        }
+                        p.WaitForExit();
+                        rc = p.ExitCode;
+                    }
+                    output = (so.ToString() + "\n" + se.ToString()).Trim();
+                }
+                finally
+                {
+                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                }
+                string low = output.ToLowerInvariant();
+                bool badWord = low.IndexOf("virtual disk service error", StringComparison.Ordinal) >= 0
+                    || low.IndexOf("diskpart has encountered an error", StringComparison.Ordinal) >= 0
+                    || low.IndexOf("拒绝访问", StringComparison.Ordinal) >= 0
+                    || low.IndexOf("错误", StringComparison.Ordinal) >= 0
+                    || low.IndexOf("失败", StringComparison.Ordinal) >= 0
+                    || low.IndexOf("system cannot find", StringComparison.Ordinal) >= 0
+                    || low.IndexOf("access is denied", StringComparison.Ordinal) >= 0;
+                if (rc != 0 || badWord)
+                {
+                    string tail = output.Replace("\r", "");
+                    string[] lines = tail.Split('\n');
+                    string last = "";
+                    for (int i = lines.Length - 1; i >= 0; i--)
+                    {
+                        string line = lines[i].Trim();
+                        if (line.Length > 0 && !line.StartsWith("Leaving DiskPart", StringComparison.OrdinalIgnoreCase)) { last = line; break; }
+                    }
+                    if (last.Length > 200) last = last.Substring(0, 200);
+                    r.Msg = "还原失败（diskpart 退出码 " + rc + "）" + (last.Length > 0 ? "：" + last : "；请确认 U 盘没被占用后重试");
+                    return r;
+                }
+                Thread.Sleep(600);
+                string lvmMsg;
+                bool stillLvm = IsLvmBootDisk(diskIndex, out lvmMsg);
+                if (stillLvm)
+                {
+                    r.Msg = "U 盘格式化完成，但仍检测到 300.12 触发盘标记（" + lvmMsg + "），请拔出重插后再试一次";
+                    return r;
+                }
+                r.Ok = true;
+                r.Msg = "还原完成：已清空并格式化为 exFAT，可当普通 U 盘使用";
+                return r;
+            }
+            catch (Exception ex)
+            {
+                r.Msg = "还原失败：" + ex.Message;
+                return r;
+            }
         }
 
         public static string SelfTest(string runtimeDir)

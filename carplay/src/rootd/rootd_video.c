@@ -1,7 +1,7 @@
-// Restore the in-drive theater/fullscreen patch without restarting QtCar. The
-// watcher's apply.sh writes the twelve patch sites through ptrace while QtCar
-// runs in AppArmor complain mode; switching the feature off uses the same safe
-// attach pattern and writes the original bytes back.
+// Restore the in-drive theater patch without restarting QtCar. The watcher's
+// apply.sh writes the four patch bytes through ptrace while QtCar runs in
+// AppArmor complain mode; switching the feature off uses the same safe attach
+// pattern and writes the original prologue bytes back.
 #define _GNU_SOURCE
 #include "rootd_video.h"
 #include "rootd_restore.h"
@@ -25,43 +25,18 @@
 #define COMPLAIN_PROFILE "/tmp/allplay-video-complain.profile"
 #define APPLY_LOG_PREFIX "allplay-video: "
 
-// Virtual addresses in the 200.11 libQtCarGUI.so.1.0.0 and the original /
-// patched bytes for the twelve theaters/fullscreen patch sites.
-#define VIDEO_MAX_TARGETS 12
+// Virtual addresses in the 200.11 libQtCarGUI.so.1.0.0 and the original
+// prologue bytes that apply.sh's video_patch replaces.
 static const struct video_target {
     unsigned long offset;
-    unsigned char original[12];
-    unsigned char patched[12];
-    size_t length;
-    const char *name;
+    unsigned char original[6];
 } targets[] = {
-    {0x3ce5fa0UL, {0x41, 0x56, 0x53},
-        {0xb0, 0x01, 0xc3}, 3, "VehicleUtils::theaterModeAllowed"},
-    {0x2d19f30UL, {0x41, 0x54, 0x55},
-        {0xb0, 0x01, 0xc3}, 3, "TheaterManager::theaterAllowed"},
-    {0x330e130UL, {0x41, 0x56, 0x53, 0x48, 0x83, 0xec},
-        {0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3}, 6, "VideoManager::allowVideoPlaybackInAllGears"},
-    {0x330e1b0UL, {0x41, 0x56, 0x53, 0x48, 0x83, 0xec},
-        {0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3}, 6, "VideoManager::allowVideoAppWindowsInAllGears"},
-    {0x330e230UL, {0x41, 0x55, 0x41, 0x54, 0x55, 0x53},
-        {0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3}, 6, "VideoManager::isVideoAllowedFront"},
-    {0x330e430UL, {0x41, 0x54, 0x55, 0x53, 0x48, 0x83},
-        {0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3}, 6, "VideoManager::isVideoAllowedRear"},
-    {0x2d26fd7UL, {0x83, 0xe5, 0xfe},
-        {0x90, 0x90, 0x90}, 3, "TheaterManager::startTheater+0x227"},
-    {0x2d213e0UL, {0x41, 0x57},
-        {0xc3, 0x90}, 2, "TheaterManager::videoAllowedChanged"},
-    {0x2bcb670UL, {0x0f, 0xb6, 0x87, 0xde, 0x08, 0x00, 0x00, 0xc3},
-        {0xb0, 0x01, 0xc3, 0x90, 0x90, 0x90, 0x90, 0x90}, 8, "AppWindow::allowInReverse"},
-    {0x3ce6380UL, {0x41, 0x56, 0x53, 0x48, 0x83, 0xec, 0x28, 0x64, 0x48, 0x8b, 0x04, 0x25},
-        {0xb0, 0x01, 0xc3, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90}, 12,
-        "VehicleUtils::fullscreenAppsInGearAllowed"},
-    {0x3305cf1UL, {0x40, 0x88, 0x77, 0x28},
-        {0xc6, 0x47, 0x28, 0x01}, 4, "ChromiumDbusSettingsManager::updateVideoEnabled+0x31"},
-    {0x33060dbUL, {0x44, 0x0a, 0x70, 0x28, 0x45, 0x21, 0xee},
-        {0x44, 0x0f, 0xb6, 0x70, 0x28, 0x90, 0x90}, 7,
-        "ChromiumDbusSettingsManager::updateVideoEnabled+0x41b"},
+    {0x330e130UL, {0x41, 0x56, 0x53, 0x48, 0x83, 0xec}}, // allowVideoPlaybackInAllGears
+    {0x330e1b0UL, {0x41, 0x56, 0x53, 0x48, 0x83, 0xec}}, // allowVideoAppWindowsInAllGears
+    {0x330e230UL, {0x41, 0x55, 0x41, 0x54, 0x55, 0x53}}, // isVideoAllowedFront
+    {0x330e430UL, {0x41, 0x54, 0x55, 0x53, 0x48, 0x83}}, // isVideoAllowedRear
 };
+static const unsigned char patched[6] = {0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3};
 
 typedef struct {
     pid_t *items;
@@ -340,49 +315,39 @@ int rootd_video_restore(void) {
         return 1;
     }
 
-    unsigned char current[VIDEO_MAX_TARGETS][12];
-    bool is_patch[VIDEO_MAX_TARGETS] = {false};
-    const size_t target_count = sizeof targets / sizeof targets[0];
+    unsigned char current[4][6];
     size_t need_restore = 0;
-    for (size_t i = 0; i < target_count; ++i) {
+    for (size_t i = 0; i < sizeof targets / sizeof targets[0]; ++i) {
         unsigned long address = base + targets[i].offset;
-        size_t length = targets[i].length;
-        if (length > 12) {
-            fprintf(stderr, APPLY_LOG_PREFIX "target%zu length %zu unsupported\n", i + 1, length);
-            ok = false;
-            break;
-        }
-        if (!read_bytes(pid, address, current[i], length)) {
+        if (!read_bytes(pid, address, current[i], sizeof current[i])) {
             fprintf(stderr, APPLY_LOG_PREFIX "cannot read target%zu at 0x%lx: %s\n",
                     i + 1, (unsigned long)address, strerror(errno));
             ok = false;
             break;
         }
-        bool original = !memcmp(current[i], targets[i].original, length);
-        bool patch = !memcmp(current[i], targets[i].patched, length);
+        bool original = !memcmp(current[i], targets[i].original, 6);
+        bool patch = !memcmp(current[i], patched, 6);
         if (!original && !patch) {
             fprintf(stderr, APPLY_LOG_PREFIX "target%zu has unexpected bytes at 0x%lx\n",
                     i + 1, (unsigned long)address);
             ok = false;
             break;
         }
-        is_patch[i] = patch;
         if (patch) ++need_restore;
     }
 
     if (ok && need_restore) {
-        for (size_t i = 0; i < target_count; ++i) {
-            if (!is_patch[i]) continue;
+        for (size_t i = 0; i < sizeof targets / sizeof targets[0]; ++i) {
+            if (memcmp(current[i], patched, 6)) continue;
             unsigned long address = base + targets[i].offset;
-            size_t length = targets[i].length;
-            if (!write_bytes(pid, address, targets[i].original, length)) {
+            if (!write_bytes(pid, address, targets[i].original, 6)) {
                 fprintf(stderr, APPLY_LOG_PREFIX "cannot restore target%zu: %s\n",
                         i + 1, strerror(errno));
                 ok = false;
                 break;
             }
-            fprintf(stderr, APPLY_LOG_PREFIX "restored target%zu (%s) at 0x%lx\n",
-                    i + 1, targets[i].name, (unsigned long)address);
+            fprintf(stderr, APPLY_LOG_PREFIX "restored target%zu at 0x%lx\n",
+                    i + 1, (unsigned long)address);
         }
     }
 

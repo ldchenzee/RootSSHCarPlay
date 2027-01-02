@@ -42,21 +42,22 @@ namespace RootSSHCarPlay
         }
 
         Panel panelAi;
-        Button btnNavAi = new Button();
-        GroupBox grpAiConfig;
+        UiButton btnNavAi = new UiButton();
+        UiCard grpAiConfig;
+        Label lblAiCfgTitle;
         Label lblAiBaseLabel, lblAiKeyLabel, lblAiModelLabel, lblAiReasonLabel;
         TextBox txtAiBaseUrl, txtAiApiKey, txtAiInput;
         ComboBox cmbAiModel, cmbAiReasoning;
-        Button btnAiSave = new Button(), btnAiDetect = new Button(), btnAiTest = new Button(), btnAiDemoFill = new Button(), btnAiSend = new Button();
+        UiButton btnAiSave = new UiButton(), btnAiDetect = new UiButton(), btnAiTest = new UiButton(), btnAiDemoFill = new UiButton(), btnAiSend = new UiButton();
         Label lblAiStatus, lblAiFoot;
         RichTextBox rtbAiChat;
-        Panel panelAiProposal;
+        UiCard panelAiProposal;
         Label lblAiProposalTitle;
         CheckedListBox clbAiActions;
         TextBox txtAiCmd;
         Label lblAiProposalNote;
-        Button btnAiConfirm, btnAiCancel, btnAiFillCmd, btnAiRunCmd;
-        Button[] btnAiQuick = new Button[6];
+        UiButton btnAiConfirm, btnAiCancel, btnAiFillCmd, btnAiRunCmd;
+        UiButton[] btnAiQuick = new UiButton[6];
 
         Font aiChatRegular, aiChatBold, aiMonoFont;
         const string AiReasonAuto = "自动（推荐）";
@@ -82,8 +83,24 @@ namespace RootSSHCarPlay
             aiChatBold = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
             aiMonoFont = new Font("Consolas", 9.5F, FontStyle.Regular, GraphicsUnit.Point);
 
-            grpAiConfig = MakeGroup("API 中转设置（用户自己填写，只保存在本机，不打包进 EXE）", 4, 0, 768, 112);
+            grpAiConfig = new UiCard();
+            grpAiConfig.Radius = 14;
+            grpAiConfig.FillColor = UiTheme.Panel;
+            grpAiConfig.BorderColor = UiTheme.Line;
+            grpAiConfig.BackColor = UiTheme.Bg;
+            grpAiConfig.Location = new Point(4, 0);
+            grpAiConfig.Size = new Size(768, 128);
             panelAi.Controls.Add(grpAiConfig);
+            lblAiCfgTitle = new Label();
+            lblAiCfgTitle.AutoSize = false;
+            lblAiCfgTitle.UseMnemonic = false;
+            lblAiCfgTitle.Font = UiTheme.Font(8.6f, FontStyle.Bold);
+            lblAiCfgTitle.ForeColor = UiTheme.Text;
+            lblAiCfgTitle.BackColor = UiTheme.Panel;
+            lblAiCfgTitle.Text = "API 中转设置（只保存在本机，不打包进 EXE）";
+            lblAiCfgTitle.Location = new Point(10, 7);
+            lblAiCfgTitle.Size = new Size(420, 18);
+            grpAiConfig.Controls.Add(lblAiCfgTitle);
 
             lblAiBaseLabel = MakeLabel("中转地址", 10, 26, 68);
             grpAiConfig.Controls.Add(lblAiBaseLabel);
@@ -163,9 +180,10 @@ namespace RootSSHCarPlay
             rtbAiChat.Location = new Point(8, 120);
             rtbAiChat.Size = new Size(760, 300);
             rtbAiChat.ReadOnly = true;
-            rtbAiChat.BackColor = Color.FromArgb(14, 16, 20);
+            rtbAiChat.BackColor = UiTheme.Panel2;
             rtbAiChat.ForeColor = Color.FromArgb(215, 224, 238);
-            rtbAiChat.BorderStyle = BorderStyle.FixedSingle;
+            rtbAiChat.BorderStyle = BorderStyle.None;
+            rtbAiChat.BackColor = UiTheme.Panel2;
             rtbAiChat.Font = aiChatRegular;
             rtbAiChat.DetectUrls = false;
             rtbAiChat.WordWrap = true;
@@ -173,9 +191,11 @@ namespace RootSSHCarPlay
             rtbAiChat.Text = "AI 帮改 · 用法：\r\n1. 在上面填写你的 API 中转地址（如 https://你的中转/v1）、API Key，点「自动检测模型和推理等级」后保存。\r\n2. 在下方用大白话告诉 AI 想改什么，例如「打开摄像头实时查看」「把语言改成英文」「看看系统版本」。\r\n3. AI 只给建议，勾选后点「确认写入」才会真正写入；车机离线时不能写入或执行命令。\r\n\r\n";
             panelAi.Controls.Add(rtbAiChat);
 
-            panelAiProposal = new Panel();
-            panelAiProposal.BackColor = Color.FromArgb(30, 36, 48);
-            panelAiProposal.BorderStyle = BorderStyle.FixedSingle;
+            panelAiProposal = new UiCard();
+            panelAiProposal.Radius = 12;
+            panelAiProposal.FillColor = Color.FromArgb(13, 30, 39);
+            panelAiProposal.BorderColor = Color.FromArgb(28, 66, 58);
+            panelAiProposal.BackColor = UiTheme.Bg;
             panelAiProposal.Visible = false;
             panelAiProposal.Location = new Point(8, 320);
             panelAiProposal.Size = new Size(760, 166);
@@ -196,9 +216,9 @@ namespace RootSSHCarPlay
             clbAiActions.Size = new Size(744, 90);
             clbAiActions.CheckOnClick = true;
             clbAiActions.IntegralHeight = false;
-            clbAiActions.BackColor = Color.FromArgb(18, 22, 30);
-            clbAiActions.ForeColor = Color.FromArgb(215, 224, 238);
-            clbAiActions.BorderStyle = BorderStyle.FixedSingle;
+            clbAiActions.BackColor = UiTheme.Panel2;
+            clbAiActions.ForeColor = Color.FromArgb(220, 232, 240);
+            clbAiActions.BorderStyle = BorderStyle.None;
             clbAiActions.Font = aiChatRegular;
             clbAiActions.HorizontalScrollbar = true;
             clbAiActions.ItemCheck += (s, e) => { try { BeginInvoke(new Action(UpdateAiProposalButtonsSafe)); } catch { } };
@@ -210,34 +230,34 @@ namespace RootSSHCarPlay
             txtAiCmd.Multiline = true;
             txtAiCmd.ReadOnly = true;
             txtAiCmd.ScrollBars = ScrollBars.Vertical;
-            txtAiCmd.BackColor = Color.FromArgb(14, 16, 20);
+            txtAiCmd.BackColor = UiTheme.Panel2;
             txtAiCmd.ForeColor = Color.FromArgb(120, 225, 255);
-            txtAiCmd.BorderStyle = BorderStyle.FixedSingle;
+            txtAiCmd.BorderStyle = BorderStyle.None;
             txtAiCmd.Font = aiMonoFont;
             txtAiCmd.Visible = false;
             panelAiProposal.Controls.Add(txtAiCmd);
 
-            btnAiConfirm = new Button();
+            btnAiConfirm = new UiButton();
             StyleButton(btnAiConfirm, "确认写入", 520, 120, 96, 26);
-            btnAiConfirm.BackColor = Color.FromArgb(36, 130, 78);
+            btnAiConfirm.BackColor = Color.FromArgb(23, 179, 108);
             btnAiConfirm.Font = aiChatBold;
             btnAiConfirm.Click += (s, e) => ConfirmAiConfigWrites();
             panelAiProposal.Controls.Add(btnAiConfirm);
 
-            btnAiCancel = new Button();
+            btnAiCancel = new UiButton();
             StyleButton(btnAiCancel, "取消", 622, 120, 96, 26);
             btnAiCancel.Click += (s, e) => HideAiProposal("已取消本次建议。", Color.FromArgb(150, 160, 178));
             panelAiProposal.Controls.Add(btnAiCancel);
 
-            btnAiFillCmd = new Button();
+            btnAiFillCmd = new UiButton();
             StyleButton(btnAiFillCmd, "填入③命令页", 500, 120, 116, 26);
             btnAiFillCmd.Click += (s, e) => FillAiCommandToCmdPage();
             btnAiFillCmd.Visible = false;
             panelAiProposal.Controls.Add(btnAiFillCmd);
 
-            btnAiRunCmd = new Button();
+            btnAiRunCmd = new UiButton();
             StyleButton(btnAiRunCmd, "直接执行", 622, 120, 96, 26);
-            btnAiRunCmd.BackColor = Color.FromArgb(36, 130, 78);
+            btnAiRunCmd.BackColor = Color.FromArgb(23, 179, 108);
             btnAiRunCmd.Click += (s, e) => RunAiCommandDirectly();
             btnAiRunCmd.Visible = false;
             panelAiProposal.Controls.Add(btnAiRunCmd);
@@ -254,7 +274,7 @@ namespace RootSSHCarPlay
 
             for (int i = 0; i < btnAiQuick.Length; i++)
             {
-                Button b = new Button();
+                UiButton b = new UiButton();
                 StyleButton(b, aiQuickLabels[i], 8 + i * 90, 0, 84, 24);
                 b.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular);
                 b.Tag = i;
@@ -285,9 +305,9 @@ namespace RootSSHCarPlay
             };
             panelAi.Controls.Add(txtAiInput);
 
-            btnAiSend = new Button();
+            btnAiSend = new UiButton();
             StyleButton(btnAiSend, "发送给 AI", 676, 507, 92, 28);
-            btnAiSend.BackColor = Color.FromArgb(78, 96, 190);
+            btnAiSend.BackColor = Color.FromArgb(23, 179, 108);
             btnAiSend.Font = aiChatBold;
             btnAiSend.Click += (s, e) => SendAiMessage(txtAiInput.Text);
             panelAi.Controls.Add(btnAiSend);
@@ -308,9 +328,9 @@ namespace RootSSHCarPlay
 
         void StyleAiTextBox(TextBox t, bool mono)
         {
-            t.BackColor = Color.FromArgb(38, 42, 52);
-            t.ForeColor = Color.White;
-            t.BorderStyle = BorderStyle.FixedSingle;
+            t.BackColor = Color.FromArgb(8, 22, 29);
+            t.ForeColor = UiTheme.Text;
+            t.BorderStyle = BorderStyle.None;
             if (mono) t.Font = new Font("Consolas", 9F, FontStyle.Regular, GraphicsUnit.Point);
         }
 
@@ -323,21 +343,31 @@ namespace RootSSHCarPlay
             if (panelAi == null || grpAiConfig == null || rtbAiChat == null || txtAiInput == null) return;
             pw = Math.Max(pw, Sc(300));
             ph = Math.Max(ph, Sc(300));
-            int gx = Sc(4);
-            int gw = pw - Sc(8);
-            grpAiConfig.Bounds = new Rectangle(gx, 0, gw, Sc(112));
+            int gx = Sc(0);
+            int gw = pw;
+            grpAiConfig.Bounds = new Rectangle(gx, 0, gw, Sc(132));
+            if (lblAiCfgTitle != null) lblAiCfgTitle.Bounds = new Rectangle(Sc(12), Sc(7), Math.Max(Sc(120), gw - Sc(24)), Sc(18));
             int insideW = Math.Max(Sc(300), gw - Sc(8));
+            int cfgTop = Sc(14);
             int keyLabelW = Sc(56);
             int keyW = Sc(228);
             int keyX = insideW - Sc(12) - keyW;
             int keyLabelX = keyX - Sc(8) - keyLabelW;
             int baseX = Sc(80);
             int baseW = Math.Max(Sc(140), keyLabelX - Sc(10) - baseX);
-            if (lblAiBaseLabel != null) lblAiBaseLabel.Bounds = new Rectangle(Sc(10), Sc(26), Sc(68), Sc(22));
-            if (lblAiKeyLabel != null) lblAiKeyLabel.Bounds = new Rectangle(keyLabelX, Sc(26), keyLabelW, Sc(22));
-            txtAiBaseUrl.Bounds = new Rectangle(baseX, Sc(22), baseW, Sc(24));
-            txtAiApiKey.Bounds = new Rectangle(keyX, Sc(22), keyW, Sc(24));
-            if (lblAiStatus != null) lblAiStatus.Bounds = new Rectangle(Sc(444), Sc(84), Math.Max(Sc(120), insideW - Sc(448)), Sc(22));
+            if (lblAiBaseLabel != null) lblAiBaseLabel.Bounds = new Rectangle(Sc(14), Sc(38), Sc(68), Sc(22));
+            if (lblAiKeyLabel != null) lblAiKeyLabel.Bounds = new Rectangle(keyLabelX, Sc(38), keyLabelW, Sc(22));
+            txtAiBaseUrl.Bounds = new Rectangle(baseX, Sc(36), baseW, Sc(26));
+            txtAiApiKey.Bounds = new Rectangle(keyX, Sc(36), keyW, Sc(26));
+            if (lblAiModelLabel != null) lblAiModelLabel.Bounds = new Rectangle(Sc(14), Sc(68), Sc(48), Sc(22));
+            if (cmbAiModel != null) cmbAiModel.Bounds = new Rectangle(Sc(64), Sc(64), Sc(190), Sc(26));
+            if (lblAiReasonLabel != null) lblAiReasonLabel.Bounds = new Rectangle(Sc(270), Sc(68), Sc(70), Sc(22));
+            if (cmbAiReasoning != null) cmbAiReasoning.Bounds = new Rectangle(Sc(344), Sc(64), Sc(140), Sc(26));
+            btnAiSave.Bounds = new Rectangle(Sc(14), Sc(98), Sc(82), Sc(26));
+            btnAiDetect.Bounds = new Rectangle(Sc(104), Sc(98), Sc(162), Sc(26));
+            btnAiTest.Bounds = new Rectangle(Sc(274), Sc(98), Sc(82), Sc(26));
+            btnAiDemoFill.Bounds = new Rectangle(Sc(364), Sc(98), Sc(82), Sc(26));
+            if (lblAiStatus != null) lblAiStatus.Bounds = new Rectangle(Sc(456), Sc(100), Math.Max(Sc(120), insideW - Sc(466)), Sc(22));
 
             int footY = Math.Max(Sc(440), ph - Sc(20));
             int inputH = Sc(28);
@@ -369,8 +399,8 @@ namespace RootSSHCarPlay
             if (panelAiProposal != null)
                 panelAiProposal.Bounds = new Rectangle(Sc(8), propY, pw - Sc(16), propH);
             int chatBottom = propVisible ? (propY - Sc(4)) : (quickY - Sc(4));
-            int chatY = Sc(120);
-            rtbAiChat.Bounds = new Rectangle(Sc(8), chatY, pw - Sc(16), Math.Max(Sc(90), chatBottom - chatY));
+            int chatY = Sc(144);
+            rtbAiChat.Bounds = new Rectangle(Sc(12), chatY, Math.Max(Sc(120), pw - Sc(24)), Math.Max(Sc(90), chatBottom - chatY));
 
             if (panelAiProposal != null)
             {
@@ -427,7 +457,7 @@ namespace RootSSHCarPlay
                 bool canRun = !aiBusy && channelReady && !cmdRunning && !string.IsNullOrEmpty(aiPendingCommand);
                 btnAiFillCmd.Enabled = canFill;
                 btnAiRunCmd.Enabled = canRun;
-                btnAiRunCmd.BackColor = canRun ? Color.FromArgb(36, 130, 78) : Color.FromArgb(58, 64, 78);
+                btnAiRunCmd.BackColor = canRun ? Color.FromArgb(23, 179, 108) : Color.FromArgb(58, 64, 78);
                 btnAiRunCmd.ForeColor = canRun ? Color.White : Color.FromArgb(150, 158, 172);
                 lblAiProposalNote.Text = canRun
                     ? "可先填入③自定义命令页修改，也可直接执行（只读查看类命令更安全）。"
@@ -439,7 +469,7 @@ namespace RootSSHCarPlay
                 try { checkedCount = clbAiActions.CheckedItems.Count; } catch { }
                 bool canWrite = !aiBusy && channelReady && cfgLoaded && !cfgBusy && !cfgFetching && checkedCount > 0;
                 btnAiConfirm.Enabled = canWrite;
-                btnAiConfirm.BackColor = canWrite ? Color.FromArgb(36, 130, 78) : Color.FromArgb(58, 64, 78);
+                btnAiConfirm.BackColor = canWrite ? Color.FromArgb(23, 179, 108) : Color.FromArgb(58, 64, 78);
                 btnAiConfirm.ForeColor = canWrite ? Color.White : Color.FromArgb(150, 158, 172);
                 if (!channelReady) lblAiProposalNote.Text = "车机离线：先连上 SSH 通道才能写入；现在可以先勾选查看。";
                 else if (!cfgLoaded || cfgFetching) lblAiProposalNote.Text = "配置表还没读取完成，稍等自动读取后再确认写入。";
@@ -462,7 +492,7 @@ namespace RootSSHCarPlay
             btnAiTest.Enabled = !b;
             btnAiDemoFill.Enabled = !b;
             btnAiSend.Enabled = !b;
-            btnAiSend.BackColor = b ? Color.FromArgb(58, 64, 78) : Color.FromArgb(78, 96, 190);
+            btnAiSend.BackColor = b ? Color.FromArgb(58, 64, 78) : Color.FromArgb(23, 179, 108);
             btnAiSend.ForeColor = b ? Color.FromArgb(150, 158, 172) : Color.White;
             foreach (Button qb in btnAiQuick) qb.Enabled = !b;
             if (status != null) ShowAiStatus(status, false);

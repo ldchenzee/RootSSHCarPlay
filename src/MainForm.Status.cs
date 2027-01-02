@@ -189,6 +189,7 @@ namespace RootSSHCarPlay
             lblCarDot.ForeColor = c;
             lblCarStatusNote.Text = note;
             if (panelCarStatus != null) panelCarStatus.Invalidate();
+            UpdateShellStatusCard(online, c, state, latency, note);
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -116,34 +116,34 @@ public partial class MainForm
 {
     Panel panelLink = new Panel();
     Panel panelConfig = new Panel();
-    Button btnNavLink = new Button();
-    Button btnNavCfg = new Button();
+    UiButton btnNavLink = new UiButton();
+    UiButton btnNavCfg = new UiButton();
 
     TextBox txtCfgSearch = new TextBox();
     ComboBox cmbCfgCategory = new ComboBox();
     ComboBox cmbCfgModule = new ComboBox();
     CheckBox chkCfgOnlyWritable = new CheckBox();
-    Button btnCfgRefresh = new Button();
+    UiButton btnCfgRefresh = new UiButton();
     CheckBox chkCfgLive = new CheckBox();
     Label lblCfgStatus = new Label();
     Label lblCfgCount = new Label();
     ListView lvCfg = new ListView();
 
-    GroupBox grpCfgDetail = new GroupBox();
+    UiCard grpCfgDetail = new UiCard();
     Label lblCfgKey = new Label();
     Label lblCfgDesc = new Label();
     Label lblCfgCurrent = new Label();
     Label lblCfgBaseline = new Label();
-    Button btnCfgTrue = new Button();
-    Button btnCfgFalse = new Button();
+    UiButton btnCfgTrue = new UiButton();
+    UiButton btnCfgFalse = new UiButton();
     TextBox txtCfgValue = new TextBox();
-    Button btnCfgSetValue = new Button();
+    UiButton btnCfgSetValue = new UiButton();
     Label lblCfgReadOnly = new Label();
-    Button btnCfgRestoreOne = new Button();
-    Button btnCfgRestoreAll = new Button();
-    Button btnCfgExport = new Button();
-    Button btnCfgAuto = new Button();
-    Button btnCfgAutoManage = new Button();
+    UiButton btnCfgRestoreOne = new UiButton();
+    UiButton btnCfgRestoreAll = new UiButton();
+    UiButton btnCfgExport = new UiButton();
+    UiButton btnCfgAuto = new UiButton();
+    UiButton btnCfgAutoManage = new UiButton();
     Label lblCfgNote = new Label();
 
     List<ConfigItem> cfgItems = new List<ConfigItem>();
@@ -297,7 +297,11 @@ public partial class MainForm
         catch { }
         panelConfig.Controls.Add(lvCfg);
 
-        grpCfgDetail = MakeGroup("选中项操作", 4, 398, 768, 158);
+        grpCfgDetail = new UiCard();
+        grpCfgDetail.Radius = 14;
+        grpCfgDetail.BackColor = UiTheme.Bg;
+        grpCfgDetail.FillColor = UiTheme.Panel;
+        grpCfgDetail.BorderColor = UiTheme.Line;
         panelConfig.Controls.Add(grpCfgDetail);
 
         lblCfgKey.Location = new Point(12, 24);
@@ -419,6 +423,7 @@ public partial class MainForm
         if (panelFiles != null) panelFiles.Visible = page == 3;
         if (panelAi != null) panelAi.Visible = page == 4;
         if (panelCarPlay != null) panelCarPlay.Visible = page == 5;
+        UpdateShellHeader(page);
         SetNavButtonState(btnNavLink, page == 0);
         SetNavButtonState(btnNavCfg, page == 1);
         SetNavButtonState(btnNavCmd, page == 2);
@@ -435,6 +440,18 @@ public partial class MainForm
     void SetNavButtonState(Button b, bool active)
     {
         if (b == null) return;
+        UiButton ub = b as UiButton;
+        if (ub != null)
+        {
+            ub.Active = active;
+            ub.BackColor = active ? Color.FromArgb(13, 46, 36) : UiTheme.SideBg;
+            ub.ActiveBackColor = Color.FromArgb(13, 46, 36);
+            ub.ActiveBorderColor = Color.FromArgb(31, 128, 90);
+            ub.ForeColor = active ? UiTheme.Text : Color.FromArgb(178, 198, 208);
+            ub.FlatAppearance.BorderColor = active ? Color.FromArgb(31, 128, 90) : UiTheme.SideBg;
+            ub.Invalidate();
+            return;
+        }
         b.BackColor = active ? Color.FromArgb(36, 110, 78) : Color.FromArgb(42, 46, 58);
         b.ForeColor = active ? Color.White : Color.FromArgb(190, 200, 218);
     }
@@ -943,7 +960,7 @@ public partial class MainForm
         int editable = CountEditableConfigItems();
         string msg = string.Format("已连接：读取 {0} 条配置，可改 {1} 项{2}", cfgItems.Count, editable, created ? "；初读值已备份" : "");
         SetCfgStatus(msg);
-        btnNavCfg.Text = "② 车机配置开关 ●";
+        btnNavCfg.Text = "改车机设置 ●";
         if (!automatic) AppendLog("车机配置表读取完成：" + msg);
         else AppendLog("车机配置表自动读取完成：" + msg);
         UpdateConfigDetail();

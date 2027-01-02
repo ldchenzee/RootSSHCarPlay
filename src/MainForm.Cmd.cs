@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -12,14 +12,14 @@ namespace RootSSHCarPlay
     public partial class MainForm
     {
         Panel panelCmd = new Panel();
-        Button btnNavCmd = new Button();
+        UiButton btnNavCmd = new UiButton();
         TextBox txtCmdInput = new TextBox();
-        Button btnCmdSend = new Button();
-        Button btnCmdStop = new Button();
-        Button btnCmdClear = new Button();
+        UiButton btnCmdSend = new UiButton();
+        UiButton btnCmdStop = new UiButton();
+        UiButton btnCmdClear = new UiButton();
         Label lblCmdStatus = new Label();
         RichTextBox rtbCmdOutput = new RichTextBox();
-        Button[] btnCmdQuick = new Button[4];
+        UiButton[] btnCmdQuick = new UiButton[4];
 
         readonly List<string> cmdHistory = new List<string>();
         int cmdHistoryIndex = -1;
@@ -31,24 +31,149 @@ namespace RootSSHCarPlay
         Font cmdFontRegular = null;
         Font cmdFontBold = null;
 
+        UiCard cmdHintCard = null;
+        UiCard cmdTermCard = null;
+        Panel cmdHeaderBar = null;
+        UiButton btnCmdToAi = null;
+        UiBadge cmdConnBadge = null;
+        UiCard cmdInputBox = null;
+        Label lblCmdPrompt = null;
+        Label lblCmdFootHint = null;
+
         void InitializeCmdPage()
         {
-            cmdFontRegular = new Font("Consolas", 9.5F, FontStyle.Regular, GraphicsUnit.Point);
-            cmdFontBold = new Font("Consolas", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
+            cmdFontRegular = UiTheme.Mono(9.2f, FontStyle.Regular);
+            cmdFontBold = UiTheme.Mono(9.2f, FontStyle.Bold);
+            panelCmd.Controls.Clear();
+            panelCmd.BackColor = UiTheme.Bg;
 
-            Label lblCmd = new Label();
-            lblCmd.Text = "命令";
-            lblCmd.Location = new Point(8, 8);
-            lblCmd.Size = new Size(40, 20);
-            lblCmd.ForeColor = Color.FromArgb(180, 190, 208);
-            panelCmd.Controls.Add(lblCmd);
+            cmdHintCard = UiMakeCard(UiTheme.Panel2, UiTheme.Line, 12);
+            panelCmd.Controls.Add(cmdHintCard);
+            Label h1 = UiLabel("不知道要敲什么？", 9.5f, FontStyle.Bold, UiTheme.Text, cmdHintCard.FillColor);
+            h1.Name = "cmdHintTitle";
+            cmdHintCard.Controls.Add(h1);
+            Label h2 = UiLabel("不用背命令，直接告诉 AI 你想干什么。", 7.8f, FontStyle.Regular, UiTheme.Muted, cmdHintCard.FillColor);
+            h2.Name = "cmdHintDesc";
+            cmdHintCard.Controls.Add(h2);
+            btnCmdToAi = new UiButton();
+            UiSetButton(btnCmdToAi, "去 AI 帮改", UiTheme.Green, UiTheme.GreenText, UiTheme.Green, 9);
+            btnCmdToAi.Font = UiTheme.Font(8.5f, FontStyle.Bold);
+            btnCmdToAi.Click += delegate { SwitchPage(4); };
+            cmdHintCard.Controls.Add(btnCmdToAi);
 
-            txtCmdInput.Location = new Point(50, 4);
-            txtCmdInput.Size = new Size(440, 26);
-            txtCmdInput.BackColor = Color.FromArgb(38, 42, 52);
-            txtCmdInput.ForeColor = Color.White;
-            txtCmdInput.BorderStyle = BorderStyle.FixedSingle;
-            txtCmdInput.Font = cmdFontRegular;
+            cmdTermCard = UiMakeCard(UiTheme.Panel, UiTheme.Line, 16);
+            panelCmd.Controls.Add(cmdTermCard);
+
+            cmdHeaderBar = new Panel();
+            cmdHeaderBar.BackColor = UiTheme.Panel;
+            cmdTermCard.Controls.Add(cmdHeaderBar);
+
+            string[] dotColors = new string[] { "#ff6b78", "#f2c14e", "#3ee08f" };
+            Color[] dc = new Color[] { UiTheme.Red, UiTheme.Yellow, UiTheme.Green };
+            for (int i = 0; i < 3; i++)
+            {
+                Label dot = UiLabel("●", 8f, FontStyle.Regular, dc[i], UiTheme.Panel);
+                dot.Name = "cmdDot" + i;
+                cmdHeaderBar.Controls.Add(dot);
+            }
+            Label termTitle = UiLabel("车机命令行（高级）", 9.5f, FontStyle.Bold, UiTheme.Text, UiTheme.Panel);
+            termTitle.Name = "cmdTermTitle";
+            cmdHeaderBar.Controls.Add(termTitle);
+            cmdConnBadge = new UiBadge();
+            cmdConnBadge.Text = "未连接";
+            cmdConnBadge.Dot = true;
+            cmdConnBadge.Font = UiTheme.Font(7.3f, FontStyle.Bold);
+            cmdConnBadge.FillColor = Color.FromArgb(32, 28, 18);
+            cmdConnBadge.BorderColor = Color.FromArgb(86, 70, 30);
+            cmdConnBadge.TextColor = UiTheme.Yellow;
+            cmdConnBadge.BackColor = UiTheme.Panel;
+            cmdHeaderBar.Controls.Add(cmdConnBadge);
+
+            StyleButton(btnCmdClear, "清空屏幕", 0, 0, 64, 26);
+            UiSetButton(btnCmdClear, "清空屏幕", Color.FromArgb(15, 31, 40), Color.FromArgb(195, 220, 232), UiTheme.Line, 8);
+            btnCmdClear.Font = UiTheme.Font(8f, FontStyle.Regular);
+            btnCmdClear.Click += delegate { ClearCmdOutput(); };
+            cmdHeaderBar.Controls.Add(btnCmdClear);
+
+            StyleButton(btnCmdStop, "停止运行", 0, 0, 70, 26);
+            UiSetButton(btnCmdStop, "停止运行", Color.FromArgb(45, 23, 27), Color.FromArgb(255, 182, 188), Color.FromArgb(80, 40, 48), 8);
+            btnCmdStop.Font = UiTheme.Font(8f, FontStyle.Regular);
+            btnCmdStop.Enabled = false;
+            btnCmdStop.Click += delegate { StopCustomCommand(); };
+            cmdHeaderBar.Controls.Add(btnCmdStop);
+
+            InitializeCaptureControls();
+            if (btnCmdShot != null)
+            {
+                UiSetButton(btnCmdShot, "截屏", Color.FromArgb(16, 42, 62), Color.FromArgb(190, 232, 255), Color.FromArgb(37, 88, 126), 8);
+                btnCmdShot.Font = UiTheme.Font(8f, FontStyle.Bold);
+                if (btnCmdShot.Parent != cmdHeaderBar)
+                {
+                    if (btnCmdShot.Parent != null) btnCmdShot.Parent.Controls.Remove(btnCmdShot);
+                    cmdHeaderBar.Controls.Add(btnCmdShot);
+                }
+            }
+            if (btnCmdRec != null)
+            {
+                UiSetButton(btnCmdRec, "录屏", Color.FromArgb(49, 25, 38), Color.FromArgb(255, 196, 222), Color.FromArgb(108, 54, 78), 8);
+                btnCmdRec.Font = UiTheme.Font(8f, FontStyle.Bold);
+                if (btnCmdRec.Parent != cmdHeaderBar)
+                {
+                    if (btnCmdRec.Parent != null) btnCmdRec.Parent.Controls.Remove(btnCmdRec);
+                    cmdHeaderBar.Controls.Add(btnCmdRec);
+                }
+            }
+
+            rtbCmdOutput.Parent = null;
+            rtbCmdOutput.ReadOnly = true;
+            rtbCmdOutput.BackColor = UiTheme.Panel3;
+            rtbCmdOutput.ForeColor = Color.FromArgb(169, 189, 199);
+            rtbCmdOutput.BorderStyle = BorderStyle.None;
+            rtbCmdOutput.Font = cmdFontRegular;
+            rtbCmdOutput.WordWrap = false;
+            rtbCmdOutput.DetectUrls = false;
+            rtbCmdOutput.ScrollBars = RichTextBoxScrollBars.Both;
+            rtbCmdOutput.Text = "自定义命令 · 通过 SSH 发送到车机执行\r\n按 Enter 发送；↑/↓ 调出历史命令；单条命令最长执行 120 秒，可点「停止」。\r\n举例：cat /proc/version ｜ df ｜ ls /data ｜ /usr/local/bin/ldvs | head -n 30\r\n\r\n";
+            cmdTermCard.Controls.Add(rtbCmdOutput);
+
+            string[] quickLabels = new string[] { "看系统版本", "看还剩多少空间", "看内存够不够", "看配置表" };
+            string[] quickCommands = new string[] { "cat /proc/version; cat /proc/sys/kernel/hostname", "df", "cat /proc/meminfo", "/usr/local/bin/ldvs | head -n 30" };
+            for (int i = 0; i < btnCmdQuick.Length; i++)
+            {
+                UiButton b = new UiButton();
+                UiSetButton(b, quickLabels[i], Color.FromArgb(14, 29, 38), Color.FromArgb(185, 210, 222), UiTheme.Line, 7);
+                b.Font = UiTheme.Font(7.8f, FontStyle.Regular);
+                string preset = quickCommands[i];
+                b.Click += delegate
+                {
+                    txtCmdInput.Text = preset;
+                    txtCmdInput.SelectionStart = txtCmdInput.TextLength;
+                    txtCmdInput.Focus();
+                };
+                btnCmdQuick[i] = b;
+                cmdTermCard.Controls.Add(b);
+            }
+
+            lblCmdStatus = new Label();
+            lblCmdStatus.AutoSize = false;
+            lblCmdStatus.AutoEllipsis = true;
+            lblCmdStatus.ForeColor = UiTheme.Orange;
+            lblCmdStatus.BackColor = UiTheme.Panel;
+            lblCmdStatus.Font = UiTheme.Font(7.6f, FontStyle.Regular);
+            lblCmdStatus.Text = "车机 SSH 通道未连通，暂时不能发送命令";
+            cmdTermCard.Controls.Add(lblCmdStatus);
+
+            cmdInputBox = UiMakeCard(UiTheme.Panel3, UiTheme.Line, 9);
+            cmdInputBox.BackColor = UiTheme.Panel;
+            cmdTermCard.Controls.Add(cmdInputBox);
+            lblCmdPrompt = UiMonoLabel("root@car:~#", 9f, FontStyle.Bold, UiTheme.Green, UiTheme.Panel3);
+            cmdInputBox.Controls.Add(lblCmdPrompt);
+
+            txtCmdInput.Parent = null;
+            txtCmdInput.BorderStyle = BorderStyle.None;
+            txtCmdInput.BackColor = UiTheme.Panel3;
+            txtCmdInput.ForeColor = UiTheme.Text;
+            txtCmdInput.Font = UiTheme.Mono(10f, FontStyle.Regular);
             txtCmdInput.KeyDown += (s, e) =>
             {
                 if (e.KeyCode == Keys.Enter)
@@ -67,99 +192,92 @@ namespace RootSSHCarPlay
                     RecallCmdHistory(1);
                 }
             };
-            panelCmd.Controls.Add(txtCmdInput);
+            cmdInputBox.Controls.Add(txtCmdInput);
 
-            StyleButton(btnCmdSend, "发送 (Enter)", 500, 2, 100, 28);
-            btnCmdSend.UseVisualStyleBackColor = false;
-            btnCmdSend.BackColor = Color.FromArgb(36, 130, 78);
-            btnCmdSend.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold);
-            btnCmdSend.Click += (s, e) => SendCustomCommand();
-            panelCmd.Controls.Add(btnCmdSend);
+            UiSetButton(btnCmdSend, "➤  发送", UiTheme.Green, UiTheme.GreenText, UiTheme.Green, 8);
+            btnCmdSend.Font = UiTheme.Font(8.5f, FontStyle.Bold);
+            btnCmdSend.Click += delegate { SendCustomCommand(); };
+            cmdInputBox.Controls.Add(btnCmdSend);
 
-            StyleButton(btnCmdStop, "停止", 608, 2, 64, 28);
-            btnCmdStop.Enabled = false;
-            btnCmdStop.Click += (s, e) => StopCustomCommand();
-            panelCmd.Controls.Add(btnCmdStop);
+            lblCmdFootHint = UiLabel("命令前不用加 sudo；点「发送」才会真的运行，不确定的命令先别试。", 7.5f, FontStyle.Regular, Color.FromArgb(120, 150, 165), UiTheme.Bg);
+            panelCmd.Controls.Add(lblCmdFootHint);
 
-            StyleButton(btnCmdClear, "清空输出", 680, 2, 78, 28);
-            btnCmdClear.Click += (s, e) => ClearCmdOutput();
-            panelCmd.Controls.Add(btnCmdClear);
-
-            Label lblQuick = new Label();
-            lblQuick.Text = "快捷";
-            lblQuick.Location = new Point(8, 42);
-            lblQuick.Size = new Size(40, 20);
-            lblQuick.ForeColor = Color.FromArgb(180, 190, 208);
-            panelCmd.Controls.Add(lblQuick);
-
-            string[] quickLabels = new string[] { "系统信息", "磁盘空间", "内存信息", "配置表" };
-            string[] quickCommands = new string[] { "cat /proc/version; cat /proc/sys/kernel/hostname", "df", "cat /proc/meminfo", "/usr/local/bin/ldvs | head -n 30" };
-            for (int i = 0; i < btnCmdQuick.Length; i++)
-            {
-                Button b = new Button();
-                StyleButton(b, quickLabels[i], 48 + i * 82, 38, 76, 24);
-                b.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular);
-                string preset = quickCommands[i];
-                b.Click += (s, e) =>
-                {
-                    txtCmdInput.Text = preset;
-                    txtCmdInput.SelectionStart = txtCmdInput.TextLength;
-                    txtCmdInput.Focus();
-                };
-                btnCmdQuick[i] = b;
-                panelCmd.Controls.Add(b);
-            }
-
-            lblCmdStatus.Location = new Point(380, 40);
-            lblCmdStatus.Size = new Size(390, 22);
-            lblCmdStatus.ForeColor = Color.FromArgb(255, 190, 90);
-            lblCmdStatus.AutoEllipsis = true;
-            lblCmdStatus.Text = "车机 SSH 通道未连通，暂时不能发送命令";
-            panelCmd.Controls.Add(lblCmdStatus);
-
-            rtbCmdOutput.Location = new Point(8, 70);
-            rtbCmdOutput.Size = new Size(760, 482);
-            rtbCmdOutput.ReadOnly = true;
-            rtbCmdOutput.BackColor = Color.FromArgb(14, 16, 20);
-            rtbCmdOutput.ForeColor = Color.FromArgb(210, 220, 235);
-            rtbCmdOutput.BorderStyle = BorderStyle.FixedSingle;
-            rtbCmdOutput.Font = cmdFontRegular;
-            rtbCmdOutput.WordWrap = false;
-            rtbCmdOutput.DetectUrls = false;
-            rtbCmdOutput.ScrollBars = RichTextBoxScrollBars.Both;
-            rtbCmdOutput.Text = "自定义命令 · 通过 SSH 发送到车机执行\r\n按 Enter 发送；↑/↓ 调出历史命令；单条命令最长执行 120 秒，可点「停止」。\r\n举例：cat /proc/version ｜ df ｜ ls /data ｜ /usr/local/bin/ldvs | head -n 30\r\n\r\n";
-            panelCmd.Controls.Add(rtbCmdOutput);
             UpdateCmdChannelState(false);
         }
 
         void ApplyCmdResponsiveLayout(int pw, int ph)
         {
-            if (panelCmd == null || txtCmdInput == null) return;
-            int sendW = Sc(100);
-            int stopW = Sc(64);
-            int clearW = Sc(78);
-            int gap = Sc(6);
-            int right = pw - Sc(8);
-            int clearX = right - clearW;
-            int stopX = clearX - gap - stopW;
-            int sendX = stopX - gap - sendW;
-            txtCmdInput.Location = new Point(Sc(50), Sc(4));
-            txtCmdInput.Size = new Size(Math.Max(Sc(160), sendX - Sc(8) - Sc(50)), Sc(26));
-            btnCmdSend.Location = new Point(sendX, Sc(2));
-            btnCmdSend.Size = new Size(sendW, Sc(28));
-            btnCmdStop.Location = new Point(stopX, Sc(2));
-            btnCmdStop.Size = new Size(stopW, Sc(28));
-            btnCmdClear.Location = new Point(clearX, Sc(2));
-            btnCmdClear.Size = new Size(clearW, Sc(28));
-            lblCmdStatus.Location = new Point(Sc(380), Sc(40));
-            lblCmdStatus.Size = new Size(Math.Max(Sc(160), pw - Sc(380) - Sc(8)), Sc(22));
-            rtbCmdOutput.Location = new Point(Sc(8), Sc(70));
-            rtbCmdOutput.Size = new Size(pw - Sc(16), Math.Max(Sc(160), ph - Sc(78)));
+            if (panelCmd == null || cmdTermCard == null) return;
+            int hintH = Sc(42);
+            cmdHintCard.Bounds = new Rectangle(0, 0, pw, hintH);
+            Label h1 = FindFirst(cmdHintCard, "cmdHintTitle") as Label;
+            Label h2 = FindFirst(cmdHintCard, "cmdHintDesc") as Label;
+            if (h1 != null) h1.Bounds = new Rectangle(Sc(14), Sc(5), Sc(190), Sc(17));
+            if (btnCmdToAi != null) btnCmdToAi.Bounds = new Rectangle(pw - Sc(12) - Sc(88), Sc(7), Sc(88), Sc(28));
+            if (h2 != null) h2.Bounds = new Rectangle(Sc(14), Sc(22), Math.Max(Sc(100), pw - Sc(120)), Sc(15));
+            if (btnCmdToAi != null) btnCmdToAi.BringToFront();
+
+            int footH = Sc(18);
+            int termY = hintH + Sc(8);
+            int termH = Math.Max(Sc(260), ph - termY - footH - Sc(2));
+            cmdTermCard.Bounds = new Rectangle(0, termY, pw, termH);
+            if (lblCmdFootHint != null) lblCmdFootHint.Bounds = new Rectangle(Sc(4), termY + termH + Sc(4), Math.Max(Sc(100), pw - Sc(8)), Sc(14));
+
+            int cpad = Sc(14);
+            int cardW = cmdTermCard.Width;
+            if (cmdHeaderBar != null) cmdHeaderBar.Bounds = new Rectangle(cpad, Sc(10), Math.Max(Sc(100), cardW - cpad * 2), Sc(28));
+
+            // 头部栏
+            int hx = 0;
+            for (int i = 0; i < 3; i++)
+            {
+                Control dot = FindFirst(cmdHeaderBar, "cmdDot" + i);
+                if (dot != null) dot.Bounds = new Rectangle(hx + i * Sc(13), Sc(4), Sc(10), Sc(18));
+            }
+            Label tt = FindFirst(cmdHeaderBar, "cmdTermTitle") as Label;
+            if (tt != null) tt.Bounds = new Rectangle(Sc(42), Sc(4), Sc(150), Sc(20));
+            if (cmdConnBadge != null) cmdConnBadge.Bounds = new Rectangle(Sc(190), Sc(4), Sc(82), Sc(20));
+
+            int hbW = cmdHeaderBar.Width;
+            int stopW = Sc(66), clearW = Sc(62), shotW = Sc(48), recW = Sc(118), gap = Sc(5);
+            int rx = hbW;
+            rx -= stopW; btnCmdStop.Bounds = new Rectangle(rx, 0, stopW, Sc(26));
+            rx -= gap + clearW; btnCmdClear.Bounds = new Rectangle(rx, 0, clearW, Sc(26));
+            rx -= gap + recW; if (btnCmdRec != null) btnCmdRec.Bounds = new Rectangle(rx, 0, recW, Sc(26));
+            rx -= gap + shotW; if (btnCmdShot != null) btnCmdShot.Bounds = new Rectangle(rx, 0, shotW, Sc(26));
+
+            // 输出区
+            int inputH = Sc(38);
+            int inputY = termH - Sc(10) - inputH;
+            int quickH = Sc(26);
+            int quickY = inputY - Sc(10) - quickH;
+            int outY = Sc(44);
+            int outH = Math.Max(Sc(120), quickY - Sc(10) - outY);
+            rtbCmdOutput.Bounds = new Rectangle(cpad, outY, Math.Max(Sc(120), cardW - cpad * 2), outH);
+
+            // 快捷按钮
+            int qx = cpad;
+            int qw = Sc(112);
+            for (int i = 0; i < btnCmdQuick.Length; i++)
+            {
+                if (btnCmdQuick[i] == null) continue;
+                btnCmdQuick[i].Bounds = new Rectangle(qx, quickY, qw, quickH);
+                qx += qw + Sc(6);
+            }
+            lblCmdStatus.Bounds = new Rectangle(Math.Min(qx + Sc(6), cardW - cpad - Sc(60)), quickY + Sc(3), Math.Max(Sc(40), cardW - cpad - qx - Sc(12)), Sc(20));
+
+            // 输入行
+            cmdInputBox.Bounds = new Rectangle(cpad, inputY, Math.Max(Sc(120), cardW - cpad * 2), inputH);
+            lblCmdPrompt.Bounds = new Rectangle(Sc(12), 0, Sc(88), inputH);
+            int sendW = Sc(76);
+            btnCmdSend.Bounds = new Rectangle(cmdInputBox.Width - Sc(6) - sendW, Sc(5), sendW, inputH - Sc(10));
+            txtCmdInput.Bounds = new Rectangle(Sc(100), Sc(8), Math.Max(Sc(40), cmdInputBox.Width - Sc(100) - sendW - Sc(16)), inputH - Sc(16));
         }
 
         void OnCmdPageShown()
         {
             UpdateCmdChannelState(channelReady);
+            UpdateCmdCaptureButtons();
             if (!cmdRunning)
             {
                 txtCmdInput.Focus();
@@ -176,6 +294,12 @@ namespace RootSSHCarPlay
                 return;
             }
             if (cmdRunning) return;
+            if (cmdConnBadge != null)
+            {
+                cmdConnBadge.Text = connected ? "已连上车机" : "未连接";
+                if (connected) cmdConnBadge.SetColors(UiTheme.Green, Color.FromArgb(13, 42, 32), Color.FromArgb(29, 92, 66));
+                else cmdConnBadge.SetColors(UiTheme.Yellow, Color.FromArgb(32, 28, 18), Color.FromArgb(86, 70, 30));
+            }
             btnCmdSend.Enabled = connected;
             btnCmdSend.BackColor = connected ? Color.FromArgb(36, 130, 78) : Color.FromArgb(58, 64, 78);
             btnCmdSend.ForeColor = connected ? Color.White : Color.FromArgb(150, 158, 172);
@@ -183,6 +307,7 @@ namespace RootSSHCarPlay
                 ? "SSH 通道已连通，可以发送命令（每个命令独立执行）"
                 : "车机 SSH 通道未连通，暂时不能发送命令";
             lblCmdStatus.ForeColor = connected ? Color.FromArgb(120, 220, 160) : Color.FromArgb(255, 190, 90);
+            UpdateCmdCaptureButtons();
         }
 
         void SetCmdUiBusy(bool busy)
@@ -195,6 +320,7 @@ namespace RootSSHCarPlay
             btnCmdStop.Enabled = busy;
             btnCmdStop.BackColor = busy ? Color.FromArgb(142, 76, 58) : Color.FromArgb(42, 46, 58);
             btnCmdClear.Enabled = true;
+            UpdateCmdCaptureButtons();
         }
 
         void AppendCmdOutput(string text, Color color, bool bold)
