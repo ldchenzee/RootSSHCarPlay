@@ -7,6 +7,7 @@ on:
       - '.github/workflows/build-macos.yml'
       - '.github/scripts/prepare_macos_build.py'
       - '.github/macos/**'
+      - '.github/upstream/**'
       - '.github/carplay_payload.tar.gz'
       - '.github/release-body.md'
   workflow_dispatch:
@@ -25,11 +26,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download upstream source
+      - name: Extract bundled upstream source
         run: |
           set -e
-          curl -fL --retry 3 -o upstream.tar.gz https://github.com/SZK01010101010101/tesla-rootssh/archive/refs/tags/v1.1.6.tar.gz
-          tar -xzf upstream.tar.gz
+          tar -xzf .github/upstream/tesla-rootssh-1.1.6.tar.gz
           mv tesla-rootssh-1.1.6 upstream
 
       - name: Verify CarPlay payload
