@@ -16,7 +16,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 MACOS_SRC = HERE.parent / "macos"
-PAYLOAD_SHA256 = "a1c5a0978639566fcf7ddab82f5ee0507f2202d5392ddaeb90bb728f3b58f44d"
+PAYLOAD_SHA256 = "fb5aa0a1bd5b3660ad4f210a9c339c633122c8aa6a740f57abcb126de7508799"
 
 
 def read_text(p):
@@ -54,6 +54,11 @@ def main():
         raise SystemExit("用法: prepare_macos_build.py <上游解压目录> <carplay_payload.tar.gz>")
     root = pathlib.Path(sys.argv[1]).resolve()
     payload = pathlib.Path(sys.argv[2]).resolve()
+    # 新版界面提交后，最新 CarPlay 安装包放在 macos 资源目录（工作流里保留了旧路径的校验，
+    # 因此由准备脚本优先读取并校验最新安装包，避免依赖修改 workflow 文件）。
+    new_payload = MACOS_SRC / "carplay_payload_latest.tar.gz"
+    if new_payload.is_file():
+        payload = new_payload.resolve()
     mac = root / "mac"
     if not (mac / "app" / "RootSSH" / "main.swift").exists():
         raise SystemExit("找不到上游 mac 源码：%s" % mac)
@@ -67,6 +72,7 @@ def main():
 
     # ---------- 2. 放入 CarPlay SwiftUI 页面 / Python 后端 ----------
     shutil.copy2(MACOS_SRC / "CarPlayView.swift", mac / "app" / "RootSSH" / "CarPlayView.swift")
+    shutil.copy2(MACOS_SRC / "MacNewUI.swift", mac / "app" / "RootSSH" / "MacNewUI.swift")
     shutil.copy2(MACOS_SRC / "carplay.py", mac / "carplay.py")
     os.chmod(mac / "carplay.py", 0o755)
 
@@ -541,7 +547,7 @@ def main():
     replace_once(
         build,
         'BIN="app/RootSSH/main.swift app/RootSSH/DiskWriter.swift"',
-        'BIN="app/RootSSH/main.swift app/RootSSH/DiskWriter.swift app/RootSSH/CarPlayView.swift"',
+        'BIN="app/RootSSH/main.swift app/RootSSH/DiskWriter.swift app/RootSSH/CarPlayView.swift app/RootSSH/MacNewUI.swift"',
         "build.sh BIN",
     )
     replace_once(
@@ -562,6 +568,46 @@ def main():
         'cp app/RootSSH/Info.plist "$APP/Contents/Info.plist"',
         "build.sh 修正 Info.plist 路径",
     )
+
+    # ---------- 5b. 新版深色六页界面（与 Windows EXE 对齐） ----------
+    replace_between(
+        main_swift,
+        "struct ContentView: View {",
+        "// MARK: - ① U 盘 / SSH 通道",
+        """struct ContentView: View {
+    var body: some View { MacShellView() }
+}
+
+""",
+        "ContentView -> MacShellView",
+    )
+    legacy_headings = [
+        ("车机配置开关", """            Text("车机配置开关").font(.largeTitle).bold()
+            Text("SSH 通道连通后自动读取车机全量配置表并生成可改开关。")
+                .font(.subheadline).foregroundStyle(.secondary)
+"""),
+        ("自定义命令", """            Text("自定义命令").font(.largeTitle).bold()
+            Text("输入任意单行 Linux 命令，按 Enter 或点「发送 (Enter)」，通过 SSH 在车机上执行，输出/报错实时显示。")
+                .font(.subheadline).foregroundStyle(.secondary)
+"""),
+        ("文件管理", """            Text("文件管理").font(.largeTitle).bold()
+            Text("浏览 / 编辑 / 导出 / 上传车机文件（需隧道连通）。保存前自动生成 .bak 备份。")
+                .font(.subheadline).foregroundStyle(.secondary)
+"""),
+        ("AI 帮改", """                Text("AI 帮改").font(.largeTitle).bold()
+                Text("用你自己的 OpenAI 兼容 API 中转。AI 只从内置候选里选可改项，写入仍走车机 sdv，并回读校验；车机离线时不能写入。")
+                    .font(.subheadline).foregroundStyle(.secondary)
+"""),
+        ("车机补丁", """                Text("车机补丁").font(.largeTitle).bold()
+                Text("都是「改车机自带的二进制 / 库 → bind-mount 覆盖 → 重启服务」，"
+                     + "不改 /usr 原件，车机重启后失效需重跑。前置：① 页已完成 U 盘 Root，"
+                     + "SSH 隧道（:2200）连通。")
+                    .font(.subheadline).foregroundStyle(.secondary)
+"""),
+    ]
+    for label, old in legacy_headings:
+        replace_once(main_swift, old, "", "移除旧页面标题：" + label)
+    print("[prepare] new dark six-page SwiftUI shell ready")
 
     # ---------- 6. 去掉模板里的作者密钥，改为占位符 + 运行时每机生成 ----------
     # 仓库里的上游源码包已预先脱敏（ssh/ 下无私钥、模板无私钥），这里按

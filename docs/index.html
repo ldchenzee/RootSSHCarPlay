@@ -448,7 +448,7 @@
       </div>
       <div class="feature">
         <div class="ico purple" aria-hidden="true">🍎</div>
-        <div><h3>macOS 通用版</h3><p>Apple 芯片（M1 / M2 / M3 / M4）与 Intel 芯片都能运行，DMG 安装包；包含 ② CarPlay 部署、300.12 以下 / AMD / Atom 三按钮 U 盘制作（自动适配本机 IP）、SSH 通道、车机配置开关、文件管理、AI 帮改和车机补丁，首次启动自动生成独立 SSH 密钥。</p></div>
+        <div><h3>macOS 通用版</h3><p>Apple 芯片（M1 / M2 / M3 / M4）与 Intel 芯片都能运行，DMG 安装包；同步升级为与 Windows 版一致的深色六页界面（06 安装 CarPlay，车机补丁在 02 改车机设置页内），内置最新「剧场全屏」版 CarPlay 安装包；包含 300.12 以下 / AMD / Atom 三按钮 U 盘制作（自动适配本机 IP）、SSH 通道、车机配置开关、文件管理、AI 帮改和车机补丁，首次启动自动生成独立 SSH 密钥。</p></div>
       </div>
       <div class="feature">
         <div class="ico green" aria-hidden="true">📲</div>
@@ -460,7 +460,7 @@
       </div>
       <div class="feature">
         <div class="ico orange" aria-hidden="true">⚙️</div>
-        <div><h3>10 项高级功能</h3><p>导航音量、行车观看剧场、行车个性喇叭、座椅调节、屏蔽 OTA 更新、热点共享 SIM 流量、上车自动恢复窗口、恢复全屏延时、QtCar 防重启补丁、维修模式；重启 QtCar 与进入维修模式均带二次点击防误触。</p></div>
+        <div><h3>10 项高级功能</h3><p>导航音量、行车观看剧场、行车个性喇叭、座椅调节、屏蔽 OTA 更新、热点共享 SIM 流量、上车自动恢复窗口、恢复全屏延时、QtCar 防重启补丁、维修模式。</p></div>
       </div>
       <div class="feature">
         <div class="ico cyan" aria-hidden="true">🎚️</div>
@@ -501,7 +501,7 @@
       </div>
       <div class="uiBody">
         <a href="images/carplay-settings-latest.png" target="_blank" rel="noopener" aria-label="查看 CarPlay 设置页高清大图">
-          <img src="images/carplay-settings-latest.png" alt="车机 CarPlay 设置页完整界面：车机状态、优化加速、无线连接、一键修复连接、已配对设备和高级功能" width="1140" height="1674" loading="lazy">
+          <img src="images/carplay-settings-latest.png" alt="车机 CarPlay 设置页完整界面：车机状态、优化加速、无线连接、一键修复连接、已配对设备和高级功能" width="1140" height="1675" loading="lazy">
         </a>
       </div>
       <figcaption>车机端 CarPlay 设置页 · 点击图片可查看高清原图</figcaption>
@@ -540,7 +540,7 @@
         <figcaption><b>传文件</b><span>通过 SSH 通道浏览、编辑、上传、导出和修改车机文件，修改前自动备份</span></figcaption>
       </figure>
     </div>
-    <div class="note ok"><b>macOS 版界面说明：</b>功能与 Windows 版一致，界面为 macOS 原生风格；CarPlay 一键部署入口在 <b>② CarPlay 部署</b>；Windows 新界面左侧 6 个步骤按 01～06 编号。</div>
+    <div class="note ok"><b>macOS 版界面说明：</b>界面与 Windows 版一致，均为全新深色六页界面，左侧 6 个步骤按 01～06 编号（01 做 U 盘 / 连车机、02 改车机设置、03 高级命令、04 传文件、05 AI 帮改、06 安装 CarPlay）；车机补丁在 <b>02 改车机设置</b> 页内切换；CarPlay 一键部署入口在 <b>06 安装 CarPlay</b>，DMG 已内置最新「剧场全屏」版 CarPlay 安装包。</div>
   </section>
   <section id="flow">
     <div class="secHead"><span class="em">⚡</span><h2>30 秒看懂流程</h2></div>
@@ -563,7 +563,7 @@
           </tr>
           <tr>
             <td class="step" data-label="步骤">3️⃣ 装 CarPlay</td>
-            <td data-label="你要做什么">进入「06 安装 CarPlay」（macOS 在 ② CarPlay 部署），点「一键安装 / 更新 CarPlay」</td>
+            <td data-label="你要做什么">进入「06 安装 CarPlay」（Windows 和 macOS 一致），点「一键安装 / 更新 CarPlay」</td>
             <td class="okcell" data-label="看到什么算成功">弹窗提示「部署完成」</td>
           </tr>
           <tr>
@@ -596,7 +596,7 @@ https://github.com/ldchenzee/RootSSHCarPlay
 4）启动程序：Windows 双击程序，弹出管理员权限提示点「是」，等 3～8 秒进主界面，防火墙弹窗点「允许访问」（专用/公用都勾上）；macOS 正常打开 App，遇无法验证开发者按教程右键打开。杀毒拦截时只把程序目录加入信任区，不要关闭整个防火墙。
 5）制作 U 盘：插上 U 盘，程序没显示就点「刷新 U 盘」。点击制作按钮前，必须把检测到的目标 U 盘型号、容量、盘符/设备名再次列给我，等我明确回复确认后才能写；绝不能选内置硬盘，不能替我猜。300.12 会整盘覆盖为 128 MiB，写入前确认我已备份。点对应按钮后再次核对确认框里的盘符和容量；等待弹窗「U 盘制作完成并校验通过！」。Windows 提示需要格式化、macOS 提示无法读取或要求初始化时，只点取消或忽略；不要格式化，不要运行 chkdsk。
 6）插车机：轮到我动手时，先清楚告诉我怎么做和看到什么算成功，等我完成后回复。300.12 插盘前必须提醒我：P 档、车辆静止、车机屏幕点亮并完全唤醒、只插这一块 U 盘（拔掉行车记录仪 U 盘，最好摘掉 USB Hub），插入后等 5～10 秒再拔；低于 300.12 也插 5～10 秒再拔。看到程序顶部「车机隧道 2200：已连通」且状态变绿才算连上（可辅助检查 127.0.0.1:2200）；没连通就按教程排查，不要进入安装，不要手动连 2222。
-7）安装 CarPlay：确认隧道仍显示「车机隧道 2200：已连通」，进入「06 安装 CarPlay」（macOS 在 ② CarPlay 部署），点「一键安装 / 更新 CarPlay」，等 20～60 秒不要关闭程序。弹窗「部署完成」才算成功；「部分完成」就等 30 秒点「检查运行状态」，仍异常再重试一次；「安装未完成」就看提示点「检查运行状态」或重试一次，仍失败如实报告提示，不要假装成功。
+7）安装 CarPlay：确认隧道仍显示「车机隧道 2200：已连通」，进入「06 安装 CarPlay」（Windows 和 macOS 一致），点「一键安装 / 更新 CarPlay」，等 20～60 秒不要关闭程序。弹窗「部署完成」才算成功；「部分完成」就等 30 秒点「检查运行状态」，仍异常再重试一次；「安装未完成」就看提示点「检查运行状态」或重试一次，仍失败如实报告提示，不要假装成功。
 8）确认蓝牙和 Wi-Fi：安装完成后，确认车机 CarPlay 设置页里蓝牙适配器、Wi-Fi 热点开关、右上角连接状态正常（显示连接正常/已连接）；异常时按教程点「一键修复」并保持 iPhone 蓝牙和 Wi-Fi 开启，不要把重启车机当作修复手段。
 
 规则：
@@ -634,7 +634,7 @@ https://github.com/ldchenzee/RootSSHCarPlay
       </div>
       <div class="hashBox">
         <span class="hashLabel">SHA-256</span>
-        <code id="sha256">A708B5351390546D6736797F5D1D0B050352478428478BAAD56BCB4548F3C518</code>
+        <code id="sha256">1646BA9A10E8506132CF4ABDE2C1CDC9E02F446AB05123DFCE27B4E73D4A4C39</code>
         <button class="copyBtn" type="button" id="copyHash">复制</button>
       </div>
       <p class="cmd">下载后可以用命令核对：<code>certutil -hashfile RootSSHCarPlay.exe SHA256</code></p>
@@ -656,7 +656,7 @@ https://github.com/ldchenzee/RootSSHCarPlay
           <a class="btn outline" href="https://github.com/ldchenzee/RootSSHCarPlay/releases/latest" target="_blank" rel="noopener">Releases 页面</a>
         </div>
       </div>
-      <p class="cmd">打开 DMG，把 <code>RootSSHCarPlay.app</code> 拖到「应用程序」。首次打开若提示无法验证开发者，右键 App → <b>打开</b>，或到「系统设置 → 隐私与安全性」点「仍要打开」。写 U 盘时会请求管理员密码。</p>
+      <p class="cmd">打开 DMG，把 <code>RootSSHCarPlay.app</code> 拖到「应用程序」。全新深色六页界面，内置最新 CarPlay 安装包；首次打开若提示无法验证开发者，右键 App → <b>打开</b>，或到「系统设置 → 隐私与安全性」点「仍要打开」。写 U 盘时会请求管理员密码。</p>
     </div>
     <div class="note ok"><b>两个版本第一次启动都不用手动准备证书或密钥：</b>程序会自动生成这台电脑自己的 SSH 密钥；连上车机后，配置项会实时读取。</div>
   </section>
@@ -714,7 +714,7 @@ https://github.com/ldchenzee/RootSSHCarPlay
       </div>
       <div class="step">
         <div class="stepTop"><span class="stepNo">3</span><h3>第三步：一键安装 / 更新 CarPlay</h3></div>
-        <p>进入左侧「06 安装 CarPlay」页（macOS 在 <b>② CarPlay 部署</b>），点「一键安装 / 更新 CarPlay」，等 20～60 秒，不要关闭程序；页面会显示上传、校验、安装、启动进度。</p>
+        <p>进入左侧「06 安装 CarPlay」页（Windows 和 macOS 一致），点「一键安装 / 更新 CarPlay」，等 20～60 秒，不要关闭程序；页面会显示上传、校验、安装、启动进度。</p>
         <div class="okLine">看到什么算成功：弹窗提示「部署完成」，CarPlay 已自动启动。</div>
       </div>
       <div class="step">
@@ -776,8 +776,8 @@ https://github.com/ldchenzee/RootSSHCarPlay
       <div class="advItem"><b>热点共享 SIM 流量</b><span>连接热点的设备通过车机流量上网，会消耗车机流量。</span></div>
       <div class="advItem"><b>上车自动恢复窗口</b><span>上车后自动恢复上次的 CarPlay 画面，建议保持开启。</span></div>
       <div class="advItem"><b>恢复全屏延时</b><span>调整恢复全屏的等待时间，默认 5 秒，用 − / + 调节。</span></div>
-      <div class="advItem"><b>QtCar 防重启补丁</b><span>模块上电不再重启，可手动重启刷新配置；为防止误触，第一次点击「重启 QtCar」只弹出提示，5 秒内再点一次才会同步重启 QtCar、QtCarVehicle、QtCarServer 三个进程并自动校验生效。</span></div>
-      <div class="advItem"><b>维修模式</b><span>需要时进入车机维修模式界面；按钮为浅薄荷渐变圆角样式，为防止误触，第一次点击只弹出提示，5 秒内再点一次才进入。</span></div>
+      <div class="advItem"><b>QtCar 防重启补丁</b><span>模块上电不再重启，可手动重启刷新配置；重启会同步刷新 QtCar、QtCarVehicle、QtCarServer 三个进程并自动校验生效。</span></div>
+      <div class="advItem"><b>维修模式</b><span>需要时进入车机维修模式界面。</span></div>
     </div>
     <div class="note warn"><b>提醒：</b>涉及行车安全的功能（行车观看剧场、行车个性喇叭、屏蔽 OTA 更新等）请谨慎开启；驾驶过程中请勿操作或观看屏幕。</div>
   </section>
@@ -809,7 +809,7 @@ https://github.com/ldchenzee/RootSSHCarPlay
     </details>
     <details class="faq">
       <summary>无线 CarPlay 怎么安装或更新？</summary>
-      <div class="ans">先按步骤连上车机 SSH 通道，进入「06 安装 CarPlay」（macOS 在 ② CarPlay 部署），点「一键安装 / 更新 CarPlay」，等待提示「部署完成」。以后要更新 CarPlay，仍然点同一个按钮，会保留当前配对状态。</div>
+      <div class="ans">先按步骤连上车机 SSH 通道，进入「06 安装 CarPlay」（Windows 和 macOS 一致），点「一键安装 / 更新 CarPlay」，等待提示「部署完成」。以后要更新 CarPlay，仍然点同一个按钮，会保留当前配对状态。</div>
     </details>
     <details class="faq">
       <summary>怎么屏蔽车机 OTA 更新？</summary>
