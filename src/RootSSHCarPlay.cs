@@ -42,9 +42,23 @@ namespace RootSSHCarPlay
             return s;
         }
 
+        static bool LooksVirtualAdapter(string name, string desc)
+        {
+            string s = ((name ?? "") + " " + (desc ?? "")).ToLowerInvariant();
+            string[] keys = new string[] {
+                "virtual", "vmware", "hyper-v", "vethernet", "virtualbox", "vbox", "host-only",
+                "tap-windows", "tap adapter", "openvpn", "wireguard", "tailscale", "zerotier",
+                "clash", "mihomo", "sing-box", "wintun", "npcap", "loopback", "pseudo",
+                "bluetooth", "anyconnect", "sangfor", "easyconnect", "tunnel", "vpn",
+                "虚拟", "蓝牙", "深信服"
+            };
+            foreach (string k in keys) if (s.IndexOf(k, StringComparison.Ordinal) >= 0) return true;
+            return false;
+        }
+
         public static List<NetAdapterInfo> GetActiveAdapters()
         {
-            List<NetAdapterInfo> list = new List<NetAdapterInfo>();
+            List<NetAdapterInfo> all = new List<NetAdapterInfo>();
             try
             {
                 foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
@@ -74,17 +88,22 @@ namespace RootSSHCarPlay
                         info.IP = ip;
                         info.Mac = mac;
                         int pref = 10;
+                        bool hasGw = gateways.Count > 0;
                         if (ip.StartsWith("192.168.0.") || gateways.Contains("192.168.0.1")) pref = 0;
                         else if (ip.StartsWith("192.168.137.")) pref = 1;
-                        else if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) pref = 2;
-                        else if (ni.NetworkInterfaceType == NetworkInterfaceType.Ethernet) pref = 3;
+                        else if (hasGw && ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) pref = 2;
+                        else if (hasGw && ni.NetworkInterfaceType == NetworkInterfaceType.Ethernet) pref = 3;
+                        else if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) pref = 4;
+                        else if (ni.NetworkInterfaceType == NetworkInterfaceType.Ethernet) pref = 5;
                         info.Pref = pref;
-                        list.Add(info);
+                        all.Add(info);
                     }
                 }
             }
             catch { }
-            return list.OrderBy(x => x.Pref).ThenBy(x => x.Name).ToList();
+            List<NetAdapterInfo> usable = all.Where(x => !LooksVirtualAdapter(x.Name, x.Description)).ToList();
+            if (usable.Count == 0) usable = all;
+            return usable.OrderBy(x => x.Pref).ThenBy(x => x.Name).ToList();
         }
 
         static string FormatMac(byte[] bytes)
@@ -1323,16 +1342,24 @@ namespace RootSSHCarPlay
 
         void EnsureFirewall()
         {
+            string py = Path.Combine(BaseDir, @"pyruntime\pythonw.exe");
             foreach (int port in new int[] { PORT_HTTP, PORT_REV })
             {
                 string name = "RootSSH TCP " + port;
-                int rc = RunHidden("netsh.exe", "advfirewall firewall show rule name=\"" + name + "\"", 5000);
-                if (rc != 0)
-                {
-                    string add = string.Format("advfirewall firewall add rule name=\"{0}\" dir=in action=allow protocol=TCP localport={1} profile=any", name, port);
-                    RunHidden("netsh.exe", add, 5000);
-                    AppendLog("已添加防火墙放行 TCP " + port);
-                }
+                // 先删旧规则再重建：防止旧规则被停用、策略不对或只对某个网络配置生效
+                RunHidden("netsh.exe", "advfirewall firewall delete rule name=\"" + name + "\"", 5000);
+                string add = string.Format("advfirewall firewall add rule name=\"{0}\" dir=in action=allow protocol=TCP localport={1} profile=any enable=yes", name, port);
+                int rc = RunHidden("netsh.exe", add, 8000);
+                if (rc == 0) AppendLog("已放行 Windows 防火墙 TCP " + port + "（专用/公用网络）");
+                else AppendLog("警告：Windows 防火墙放行 TCP " + port + " 失败（退出码 " + rc + "）；如车机隧道不通，请检查防火墙/杀毒软件");
+            }
+            if (File.Exists(py))
+            {
+                string pname = "RootSSH PythonW";
+                RunHidden("netsh.exe", "advfirewall firewall delete rule name=\"" + pname + "\"", 5000);
+                string padd = "advfirewall firewall add rule name=\"" + pname + "\" dir=in action=allow program=\"" + py + "\" profile=any enable=yes";
+                int prc = RunHidden("netsh.exe", padd, 8000);
+                if (prc != 0) AppendLog("提示：Windows 防火墙程序放行未成功（退出码 " + prc + "），TCP 端口规则仍会生效。");
             }
         }
 
@@ -1390,6 +1417,74 @@ namespace RootSSHCarPlay
             Process.Start(psi);
         }
 
+        bool HasOwnServerProcess(string scriptName)
+        {
+            try
+            {
+                string baseFull = Path.GetFullPath(BaseDir).TrimEnd('\\') + "\\";
+                using (ManagementObjectSearcher s = new ManagementObjectSearcher(
+                    "SELECT ProcessId,CommandLine FROM Win32_Process WHERE Name='pythonw.exe' OR Name='python.exe'"))
+                {
+                    foreach (ManagementObject o in s.Get())
+                    {
+                        string cmd = Convert.ToString(o["CommandLine"]);
+                        if (string.IsNullOrEmpty(cmd)) continue;
+                        if (cmd.IndexOf(scriptName, StringComparison.OrdinalIgnoreCase) >= 0 &&
+                            cmd.IndexOf(baseFull, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        bool ProbeLocalFixip(out string detail)
+        {
+            detail = "";
+            try
+            {
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:8000/health");
+                req.Proxy = null;
+                req.Timeout = 1500;
+                req.ReadWriteTimeout = 1500;
+                req.KeepAlive = false;
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                using (Stream s = resp.GetResponseStream())
+                using (StreamReader sr = new StreamReader(s, Encoding.UTF8))
+                {
+                    string body = sr.ReadToEnd();
+                    if (resp.StatusCode != HttpStatusCode.OK || body.IndexOf("RootSSHAgentOK", StringComparison.Ordinal) < 0)
+                    {
+                        detail = "端口 8000 返回的不是本程序的 HTTP 服务";
+                        return false;
+                    }
+                }
+                string fixPath = Path.Combine(BaseDir, "fixip.sh");
+                if (!File.Exists(fixPath)) return true;
+                HttpWebRequest req2 = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:8000/fixip.sh");
+                req2.Proxy = null;
+                req2.Timeout = 1500;
+                req2.ReadWriteTimeout = 1500;
+                req2.KeepAlive = false;
+                using (HttpWebResponse resp2 = (HttpWebResponse)req2.GetResponse())
+                using (Stream s2 = resp2.GetResponseStream())
+                using (StreamReader sr2 = new StreamReader(s2, Encoding.UTF8))
+                {
+                    string body2 = sr2.ReadToEnd();
+                    bool ours = resp2.StatusCode == HttpStatusCode.OK &&
+                        body2.IndexOf("revwatch.sh", StringComparison.Ordinal) >= 0 &&
+                        body2.IndexOf("__PC_IPS__", StringComparison.Ordinal) < 0;
+                    if (!ours) detail = "端口 8000 返回的 fixip.sh 内容不正确";
+                    return ours;
+                }
+            }
+            catch (Exception ex)
+            {
+                detail = ex.GetType().Name + ": " + ex.Message;
+                return false;
+            }
+        }
+
         bool StopForeignServerProcesses()
         {
             bool killed = false;
@@ -1437,28 +1532,51 @@ namespace RootSSHCarPlay
         {
             if (StopForeignServerProcesses()) Thread.Sleep(700);
             else Thread.Sleep(120);
+            string probeDetail = "";
             bool h = IsPortListening(PORT_HTTP);
             bool r = IsPortListening(PORT_REV);
-            if (!h)
+            bool httpGood = h && ProbeLocalFixip(out probeDetail);
+            if (!httpGood)
             {
                 StopServerProcesses("agent_server.py");
-                Thread.Sleep(200);
+                Thread.Sleep(250);
                 StartPython("agent_server.py");
             }
-            if (!r || !IsRevServerVersionCurrent())
+            if (!r || !IsRevServerVersionCurrent() || !HasOwnServerProcess("rev_ssh_server.py"))
             {
                 lock (tunnelRestartGate)
                 {
                     StopServerProcesses("rev_ssh_server.py");
-                    Thread.Sleep(200);
+                    Thread.Sleep(250);
                     StartPython("rev_ssh_server.py");
                 }
                 MarkRevServerVersion();
             }
-            for (int i = 0; i < 30 && !(IsPortListening(PORT_HTTP) && IsPortListening(PORT_REV)); i++) Thread.Sleep(250);
-            if (!IsPortListening(PORT_HTTP)) throw new Exception("HTTP 8000 没启动，请查看 agent_srv.log");
-            if (!IsPortListening(PORT_REV)) throw new Exception("反向 SSH 2222 没启动，请查看 rev_ssh.log");
-            AppendLog("后台服务就绪：HTTP 8000 / 反向 SSH 2222");
+            httpGood = false;
+            for (int i = 0; i < 32; i++)
+            {
+                if (ProbeLocalFixip(out probeDetail)) { httpGood = true; break; }
+                Thread.Sleep(250);
+            }
+            if (!httpGood)
+            {
+                if (IsPortListening(PORT_HTTP))
+                    throw new Exception("本机 8000 端口被其他程序占用，或 HTTP 服务返回异常（" + probeDetail + "）。请关闭占用 8000 的程序后重试，并检查杀毒/防火墙是否拦截 pythonw.exe。");
+                throw new Exception("HTTP 8000 没启动，请查看 agent_srv.log（常见原因：杀毒软件拦截内置 pythonw.exe）。");
+            }
+            bool revGood = false;
+            for (int i = 0; i < 32; i++)
+            {
+                if (IsPortListening(PORT_REV) && HasOwnServerProcess("rev_ssh_server.py")) { revGood = true; break; }
+                Thread.Sleep(250);
+            }
+            if (!revGood)
+            {
+                if (IsPortListening(PORT_REV))
+                    throw new Exception("本机 2222 端口被其他程序占用（反向 SSH 服务没起来）。请关闭占用 2222 的程序后重试。");
+                throw new Exception("反向 SSH 2222 没启动，请查看 rev_ssh.log（常见原因：杀毒软件拦截内置 pythonw.exe）。");
+            }
+            AppendLog("后台服务自检通过：HTTP 8000 可读取 fixip.sh / 反向 SSH 2222 正常监听");
             AppendLog("安全提醒：若 SSH 被拦截或 EXE 被报木马，请退出电脑管家/360/火绒，或把本程序和文件夹加入信任区。");
         }
 

@@ -84,6 +84,11 @@ def main():
             raise SystemExit("找不到 Atom 资源：%s" % src)
         shutil.copy2(src, atom_dir / name)
     print("[prepare] lvm_usb.py + Atom resources ok")
+    net_src = MACOS_SRC / "netinfo.py"
+    if not net_src.is_file():
+        raise SystemExit("找不到 macOS netinfo.py：%s" % net_src)
+    shutil.copy2(net_src, mac / "netinfo.py")
+    print("[prepare] netinfo.py filtered virtual adapters ok")
 
     # ---------- 3. 图标 + Info.plist ----------
     icon_src = root / "assets" / "mac-AppIcon.icns"
@@ -210,7 +215,12 @@ def main():
         guard !ip.isEmpty else { lvmMsg = "⚠️ 未探测到电脑 IP，请检查网络"; return }
         lvmBusy = true
         lvmMsg = "① 准备后台服务（HTTP 8000 / 反向 SSH 2222）…"
-        await startServices(silent: true)
+        let svcOK = await startServices(silent: true)
+        guard svcOK else {
+            lvmBusy = false
+            lvmMsg = "❌ 后台服务启动失败：\\(statusLine)"
+            return
+        }
         lvmMsg = "② 生成 128 MiB \\(label) 镜像（REV_HOSTS=\\(ip)）…"
         var ipArgs = [ip]
         for n in nics where !n.ip.isEmpty && !ipArgs.contains(n.ip) { ipArgs.append(n.ip) }
@@ -366,6 +376,101 @@ def main():
     )
 
     # 300.12 整盘写后做 128 MiB 逐字节回读校验（AMD / Atom 通用）
+    # ---------- 4c. 后台服务自检 / 端口占用 / 防火墙提示 ----------
+    replace_between(
+        main_swift,
+        "    func startServices(silent: Bool = false) async {",
+        "    func stopServices(quiet: Bool = false) {",
+        '''    @discardableResult
+    func startServices(silent: Bool = false) async -> Bool {
+        guard !Paths.scriptsDir.isEmpty else { statusLine = "资源缺失"; return false }
+        statusLine = "启动中…"
+        stopServices(quiet: true)
+        ensureLocalKeys()
+        let gen = await pyScript("make_fixip.py", ["--nics", selectedNic])
+        if gen.0 != 0 {
+            statusLine = "生成 fixip.sh 失败：" + gen.1
+            return false
+        }
+        agentProc = launch("agent_server.py")
+        revProc = launch("rev_ssh_server.py")
+        var httpOK = false
+        for _ in 0..<24 {
+            let (rc, out) = Backend.run("curl -fsS -m 1 http://127.0.0.1:8000/fixip.sh 2>/dev/null")
+            if rc == 0 && out.contains("revwatch.sh") && !out.contains("__PC_IPS__") { httpOK = true; break }
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
+        if !httpOK {
+            let (_, lsof) = Backend.run("lsof -nP -iTCP:8000 -sTCP:LISTEN 2>/dev/null | head -5")
+            servicesRunning = false
+            if !lsof.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                statusLine = "启动失败：8000 端口被其他程序占用或 HTTP 返回异常；请关闭占用 8000 的程序后重试"
+            } else {
+                statusLine = "启动失败：HTTP 8000 没起来（检查杀毒/防火墙是否拦截 Python）"
+            }
+            stopServices(quiet: true)
+            return false
+        }
+        var revOK = false
+        for _ in 0..<24 {
+            let (prc, _) = Backend.run("nc -z -G 1 127.0.0.1 2222 2>/dev/null")
+            let running = revProc?.isRunning ?? false
+            if running && prc == 0 { revOK = true; break }
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
+        if !revOK {
+            let (_, lsof2) = Backend.run("lsof -nP -iTCP:2222 -sTCP:LISTEN 2>/dev/null | head -5")
+            let revRunning = revProc?.isRunning ?? false
+            servicesRunning = false
+            if !lsof2.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !revRunning {
+                statusLine = "启动失败：2222 端口被其他程序占用；请关闭占用 2222 的程序后重试"
+            } else {
+                statusLine = "启动失败：反向 SSH 2222 没起来（检查杀毒/防火墙是否拦截 Python）"
+            }
+            stopServices(quiet: true)
+            return false
+        }
+        servicesRunning = true
+        statusLine = "后台服务已就绪：HTTP 8000 / 反向 SSH 2222（若车机连不上，请在 macOS 防火墙允许 Python 传入连接）"
+        refreshStatus()
+        return true
+    }
+
+''',
+        "startServices 增加自检",
+    )
+    replace_once(
+        main_swift,
+        '''        busy = true
+        usbMsg = "① 准备后台服务…"
+        await startServices(silent: true)
+        usbMsg = "② 只写末 512 字节到 \\(selectedDisk)，请输入系统密码…"''',
+        '''        busy = true
+        usbMsg = "① 准备后台服务…"
+        let svcOK = await startServices(silent: true)
+        guard svcOK else {
+            busy = false
+            usbMsg = "❌ 后台服务启动失败：" + statusLine
+            return
+        }
+        usbMsg = "② 只写末 512 字节到 \\(selectedDisk)，请输入系统密码…"''',
+        "createUSB 检查后台服务结果",
+    )
+    replace_between(
+        main_swift,
+        "    func refreshStatus() {",
+        "}\n\nextension Backend {",
+        '''    func refreshStatus() {
+        let (rcH, oH) = Backend.run("curl -fsS -m 1 http://127.0.0.1:8000/fixip.sh 2>/dev/null")
+        httpUp = (rcH == 0 && oH.contains("revwatch.sh") && !oH.contains("__PC_IPS__"))
+        let (_, o2) = Backend.run("lsof -nP -iTCP:2222 -sTCP:LISTEN 2>/dev/null | grep -c Python")
+        sshUp = (Int(o2.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0) > 0
+        let (rc3, _) = Backend.run("nc -z -G 1 127.0.0.1 2200 2>/dev/null")
+        tunnelUp = (rc3 == 0)
+    }
+''',
+        "refreshStatus 校验 fixip 内容",
+    )
     disk_swift = mac / "app" / "RootSSH" / "DiskWriter.swift"
     replace_once(
         disk_swift,
@@ -474,6 +579,72 @@ def main():
         if p.is_file():
             p.unlink()
     print("[prepare] ssh keys cleaned; runtime will generate per-machine keys")
+
+    # ---------- 6b. 车机侧脚本：重启旧守护、缩短重连超时，避免换电脑/重插 U 盘仍连旧 IP ----------
+    fixip = mac / "fixip.template.sh"
+    replace_once(
+        fixip,
+        '''if [ -f /tmp/revwatch.pid ] && kill -0 "$(cat /tmp/revwatch.pid 2>/dev/null)" 2>/dev/null; then
+  log "watchdog already running pid=$(cat /tmp/revwatch.pid)"
+else
+  setsid /bin/sh /home/tesla/revwatch.sh >/home/tesla/revwatch.out 2>&1 </dev/null &
+  log "watchdog launched pid=$!"
+fi''',
+        '''# 重启旧守护和旧反连，确保重插 U 盘/换电脑后新 IP、新密钥立即生效
+if [ -f /tmp/revwatch.pid ]; then
+  oldp=$(cat /tmp/revwatch.pid 2>/dev/null)
+  [ -n "$oldp" ] && kill "$oldp" 2>/dev/null || true
+  rm -f /tmp/revwatch.pid
+fi
+pkill -f '/home/tesla/revwatch.sh' 2>/dev/null || true
+pkill -f 'id_rev.*rev@' 2>/dev/null || true
+sleep 1
+setsid /bin/sh /home/tesla/revwatch.sh >/home/tesla/revwatch.out 2>&1 </dev/null &
+log "watchdog launched pid=$!"''',
+        "fixip 重启旧 revwatch",
+    )
+    replace_once(
+        fixip,
+        "-o ConnectTimeout=4 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 \\",
+        "-o ConnectTimeout=2 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 \\",
+        "fixip 缩短重连超时",
+    )
+    ssh_agent = mac / "lvm" / "ssh_agent.sh"
+    replace_once(
+        ssh_agent,
+        "-o ConnectTimeout=6 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \\",
+        "-o ConnectTimeout=3 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \\",
+        "ssh_agent 缩短重连超时",
+    )
+    replace_once(
+        ssh_agent,
+        '''  RP=$(cat /tmp/revwatch.pid 2>/dev/null)
+  if [ -z "$RP" ] || ! kill -0 "$RP" 2>/dev/null; then
+    if [ -x /usr/bin/setsid ]; then
+      setsid /bin/sh "$H/revwatch.sh" >/dev/null 2>&1 </dev/null &
+    else
+      /bin/sh "$H/revwatch.sh" >/dev/null 2>&1 </dev/null &
+    fi
+    log "revwatch launched hosts=[$REV_HOSTS] port=$REV_PORT"
+  else
+    log "revwatch already running pid=$RP"
+  fi''',
+        '''  # restart old watchdog and tunnel so new PC IP/key takes effect immediately
+  RP=$(cat /tmp/revwatch.pid 2>/dev/null)
+  [ -n "$RP" ] && kill "$RP" 2>/dev/null || true
+  rm -f /tmp/revwatch.pid
+  pkill -f '/home/tesla/revwatch.sh' 2>/dev/null || true
+  pkill -f 'id_rev.*rev@' 2>/dev/null || true
+  sleep 1
+  if [ -x /usr/bin/setsid ]; then
+    setsid /bin/sh "$H/revwatch.sh" >/dev/null 2>&1 </dev/null &
+  else
+    /bin/sh "$H/revwatch.sh" >/dev/null 2>&1 </dev/null &
+  fi
+  log "revwatch launched hosts=[$REV_HOSTS] port=$REV_PORT"''',
+        "ssh_agent 重启旧 revwatch",
+    )
+    print("[prepare] car-side scripts hardened")
 
     # 清掉 lvm/ 里可能残留的密钥文件（没有也跳过），B_66030_blob.bin 保留
     for name in os.listdir(ssh_dir):

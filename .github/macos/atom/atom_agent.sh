@@ -120,7 +120,7 @@ while true; do
       -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/home/tesla/.ssh/troot_reverse_known_hosts \
       -o PreferredAuthentications=publickey -o PubkeyAuthentication=yes \
       -o IdentitiesOnly=yes -o BatchMode=yes \
-      -o ConnectTimeout=6 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+      -o ConnectTimeout=3 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
       -o ExitOnForwardFailure=yes \
       -R 127.0.0.1:@@TUNNEL_PORT@@:127.0.0.1:2222 "rev@$H" >> "$LOG" 2>&1
     sleep 1
@@ -133,17 +133,19 @@ done
 REVEOF
   sed -i -e "s|@HOSTS@|$REV_HOSTS|g" -e "s|@PORT@|$REV_PORT|g" "$H/revwatch.sh" 2>/dev/null
   chmod 755 "$H/revwatch.sh"
+  # restart old watchdog and tunnel so new PC IP/key takes effect immediately
   RP=$(cat /tmp/revwatch.pid 2>/dev/null)
-  if [ -z "$RP" ] || ! kill -0 "$RP" 2>/dev/null; then
-    if [ -x /usr/bin/setsid ]; then
-      setsid /bin/sh "$H/revwatch.sh" >/dev/null 2>&1 </dev/null &
-    else
-      /bin/sh "$H/revwatch.sh" >/dev/null 2>&1 </dev/null &
-    fi
-    log "revwatch launched hosts=[$REV_HOSTS] port=$REV_PORT"
+  [ -n "$RP" ] && kill "$RP" 2>/dev/null || true
+  rm -f /tmp/revwatch.pid
+  pkill -f '/home/tesla/revwatch.sh' 2>/dev/null || true
+  pkill -f 'id_rev.*rev@' 2>/dev/null || true
+  sleep 1
+  if [ -x /usr/bin/setsid ]; then
+    setsid /bin/sh "$H/revwatch.sh" >/dev/null 2>&1 </dev/null &
   else
-    log "revwatch already running pid=$RP"
+    /bin/sh "$H/revwatch.sh" >/dev/null 2>&1 </dev/null &
   fi
+  log "revwatch launched hosts=[$REV_HOSTS] port=$REV_PORT"
 else
   log "REV_HOSTS empty: reverse tunnel disabled (direct sshd only)"
 fi

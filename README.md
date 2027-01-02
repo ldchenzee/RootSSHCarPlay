@@ -132,7 +132,7 @@ https://github.com/ldchenzee/RootSSHCarPlay
 3. 第一次启动会自动生成这台电脑自己的 SSH 密钥；连上车机后，配置项会实时读取。
 
 > [!NOTE]
-> 当前版本 **v1.0.0**（34,883,104 字节，约 35 MB）· SHA-256：`28C9BAAF42E3144B3F534DB71EAA963CA83733DD99FCEBF58E3FCC36E8856238`
+> 当前版本 **v1.0.0**（34,859,040 字节，约 35 MB）· SHA-256：`E5439983F4CB83E7F7B978C1A8EEDE5CE292EA07E16E06C09039EFEA00955015`
 > 下载后可以用命令 `certutil -hashfile RootSSHCarPlay.exe SHA256` 核对文件是否一致。
 
 **macOS 版（Apple 芯片 / Intel 通用）**

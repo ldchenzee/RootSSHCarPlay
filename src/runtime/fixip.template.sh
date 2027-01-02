@@ -88,7 +88,7 @@ while true; do
     "$SSH" -N -T -i "$KEY" -p 2222 \
       -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
       -o PreferredAuthentications=publickey -o PubkeyAuthentication=yes \
-      -o ConnectTimeout=4 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 \
+      -o ConnectTimeout=2 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 \
       -o ExitOnForwardFailure=yes \
       -R 127.0.0.1:2200:127.0.0.1:2222 "rev@$H" >> "$LOG" 2>&1
     sleep 1
@@ -103,12 +103,19 @@ chmod 755 /home/car/revwatch.sh.new
 chown car:car /home/car/revwatch.sh.new
 mv -f /home/car/revwatch.sh.new /home/car/revwatch.sh
 
-if [ -f /run/car/revwatch.pid ] && kill -0 "$(cat /run/car/revwatch.pid 2>/dev/null)" 2>/dev/null; then
-  log "watchdog already running pid=$(cat /run/car/revwatch.pid)"
-else
-  setsid /bin/sh /home/car/revwatch.sh >/home/car/revwatch.out 2>&1 </dev/null &
-  log "watchdog launched pid=$!"
-fi
+# 重启旧守护和旧反连，确保新电脑 IP/新密钥立即生效（重插 U 盘/换电脑也能连上）
+for pf in /run/car/revwatch.pid /tmp/revwatch.pid; do
+  if [ -f "$pf" ]; then
+    oldp=$(cat "$pf" 2>/dev/null)
+    [ -n "$oldp" ] && kill "$oldp" 2>/dev/null || true
+    rm -f "$pf"
+  fi
+done
+pkill -f '/home/car/revwatch.sh' 2>/dev/null || true
+pkill -f 'id_rev.*rev@' 2>/dev/null || true
+sleep 1
+setsid /bin/sh /home/car/revwatch.sh >/home/car/revwatch.out 2>&1 </dev/null &
+log "watchdog launched pid=$!"
 # 记录电脑地址，供 a.sh 回连使用
 printf '%s\n' __PC_IPS__ > /home/car/hosts.txt
 # 开机自动拉起 CarPlay 全链路（蓝牙/热点/CarPlay/假云端/视频解锁）

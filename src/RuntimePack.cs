@@ -14,7 +14,7 @@ namespace RootSSHCarPlay
     public static class RuntimePack
     {
         public const string PayloadResource = "runtime_payload.zip";
-        public const string RuntimeVersion = "20261231_atom_lvm_v1";
+        public const string RuntimeVersion = "20270102_usbfix_v1";
         static readonly object gate = new object();
         static readonly string[] requiredFiles = new string[] {
             @"pyruntime\pythonw.exe", @"pyruntime\python.exe", "keygen.py", "agent_server.py", "rev_ssh_server.py", "fixip.template.sh",

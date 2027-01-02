@@ -25,7 +25,9 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
     def do_GET(self):
-        if self.path.startswith('/a.sh'):
+        if self.path.startswith('/health'):
+            self._send(200, b'RootSSHAgentOK')
+        elif self.path.startswith('/a.sh'):
             b = (ROOT / 'a.sh').read_bytes()
             self._send(200, b)
             log(f'GET /a.sh -> {len(b)}B')
