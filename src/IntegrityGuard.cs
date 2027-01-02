@@ -11,7 +11,7 @@ namespace RootSSHCarPlay
         // 内置资源原始 SHA-256，被替换/改动会直接拒绝启动
         const string PayloadSha256 = "A9DDF1A5E9D26B8A1C9ACE45B59849F967A2C34FB5ACACD1E31614F2AEC3FD09";
         const string CatalogSha256 = "EEB94B52AD42676A21C78C550D27B2977BE212A1ED67EBA3AFF2110E9A99BA46";
-        const string CarPlaySha256 = "2929C1D33F1B2035426FC5BB47701E779E29ED46878812C45A5DAECD06096C31";
+        const string CarPlaySha256 = "A1C5A0978639566FCF7DDAB82F5EE0507F2202D5392DDAEB90BB728F3B58F44D";
 
         // 末尾 32 字节保存"除这 32 字节外整个 EXE"的 SHA-256，任何字节被改动都会校验失败
         static bool VerifySelfFile(out string error)

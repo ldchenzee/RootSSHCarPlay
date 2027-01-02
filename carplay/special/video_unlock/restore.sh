@@ -1,5 +1,5 @@
 #!/bin/sh
-# 取消行驶中观看剧场：把当前 QtCar 的 4 个视频函数写回原始指令。
+# 取消行驶中观看剧场：把当前 QtCar 的 12 处补丁点写回原始指令。
 BASE=${ALLPLAY_VIDEO_DIR:-/home/car/video_unlock}
 MARK=/tmp/video_unlock.applied
 LOG=$BASE/apply.log

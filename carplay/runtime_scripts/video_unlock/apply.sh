@@ -1,5 +1,5 @@
 #!/bin/sh
-# 视频解锁运行时补丁：libQtCarGUI 4 个函数改 return 1
+# 视频解锁运行时补丁：libQtCarGUI 12 处剧场/视频/全屏补丁点由 video_patch 写入
 # 由设置页“行驶中观看剧场”开关与 watch.sh 共同驱动；enabled=0 时不打补丁。
 BASE=${ALLPLAY_VIDEO_DIR:-/home/car/video_unlock}
 mkdir -p /run/car
