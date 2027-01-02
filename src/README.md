@@ -13,11 +13,11 @@
 - `runtime/`：内置运行包中的 Python / Shell 脚本与 LVM 模板（含 AMD/Atom loader 资源）。
 - `agent_server.py`、`rev_ssh_server.py`：本机 HTTP 服务与反向 SSH 隧道脚本。
 - `config_catalog.tsv`：车机配置项中文名称对照表。
-- `app.ico`：程序图标；`protect.crproj`：ConfuserEx 保护配置示例。
+- `app.ico`：程序图标；`app.manifest`：Windows 管理员权限清单（默认以管理员身份启动）；`protect.crproj`：ConfuserEx 保护配置示例。
 
 ## 编译所需资源
 
-用 .NET Framework 的 `csc.exe` 编译全部 `.cs` 文件，引用 WinForms、Drawing、Management、Web.Extensions 等程序集，并把下列文件作为嵌入资源：
+用 .NET Framework 的 `csc.exe` 编译全部 `.cs` 文件，引用 WinForms、Drawing、Management、Web.Extensions 等程序集，加上 `/win32manifest:app.manifest`（让 EXE 默认以管理员身份启动），并把下列文件作为嵌入资源：
 
 - `app.ico`：程序图标
 - `runtime_payload.zip`：由 `runtime/` + `agent_server.py` + `rev_ssh_server.py` + Windows 嵌入式 Python 运行目录（`pyruntime/`）打包而成
