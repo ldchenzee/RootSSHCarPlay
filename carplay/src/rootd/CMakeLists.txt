@@ -11,8 +11,11 @@ foreach(target IN ITEMS rootd-iap2 rootd-devices rootd-adapter rootd-bluetooth)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
 endforeach()
 
-add_executable(allplay-rootd allplay_rootd.c rootd_state.c rootd_control.c rootd_domain.c
+add_executable(allplay-rootd allplay_rootd.c rootd_state.c rootd_control.c rootd_domain.c rootd_prefs.c
     rootd_mfi.cpp rootd_mfi_channel.cpp mfi_device.cpp
-    rootd_input_peers.c rootd_restore.c rootd_video.c rootd_theater.c rootd_megaphone.c rootd_seat.c rootd_service_mode.c rootd_wifi.c rootd_firewall.c rootd_net.c rootd_sim_share.c)
+    rootd_input_peers.c rootd_restore.c rootd_video.c rootd_theater.c rootd_megaphone.c rootd_seat.c rootd_service_mode.c rootd_optimize.c rootd_qt_patch.c rootd_wifi.c rootd_firewall.c rootd_net.c rootd_sim_share.c)
 target_link_libraries(allplay-rootd PRIVATE rootd-adapter rootd-bluetooth OpenSSL::Crypto
     allplay_appbox_offsets)
+
+add_executable(allplay-ota-guard ota_guard.c rootd_prefs.c)
+target_compile_options(allplay-ota-guard PRIVATE -Wall -Wextra -Wpedantic)

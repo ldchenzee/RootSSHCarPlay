@@ -103,7 +103,7 @@ patch_runmode_helper() (
     echo "runmode_helper: installed CarPlay whitelist in orphaned_pids()"
 )
 # The USB task is already running even when media preflight fails.
-patch_runmode_helper allplay-usb "$@"
+patch_runmode_helper allplay-usb allplay-ota-gua "$@"
 
 for program in carplay-allplay carplay-view carplay-supervisor allplay-rootd; do
     [ -x "./$program" ] || { echo "Missing or non-executable $program" >&2; exit 1; }

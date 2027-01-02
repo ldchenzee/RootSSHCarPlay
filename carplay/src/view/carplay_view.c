@@ -78,6 +78,10 @@ typedef struct {
     SettingsAction settings_action;
     bool settings_scrolled;
     Picture overlay;
+    Pixmap settings_body_pix;
+    Picture settings_body_pic;
+    int settings_body_w, settings_body_h, settings_body_bottom;
+    double settings_body_scale;
     ViewStats stats;
     CarplayDecoder decoder;
     CarplayCodec codec;
@@ -158,7 +162,60 @@ static int content_height(const View *v) {
 
 // Cache the toolbar or page on the X server. Never paint onto the shared VAAPI
 // pixmap, which continues to receive frames while settings are open.
-static void update_overlay(View *v) {
+static void free_settings_body_cache(View *v) {
+    if (v->settings_body_pic) XRenderFreePicture(v->d, v->settings_body_pic);
+    if (v->settings_body_pix) XFreePixmap(v->d, v->settings_body_pix);
+    v->settings_body_pic = None;
+    v->settings_body_pix = None;
+    v->settings_body_w = v->settings_body_h = v->settings_body_bottom = 0;
+    v->settings_body_scale = 0;
+}
+
+// The scrollable settings body changes only on actions/refreshes. Keep it in
+// an X Render pixmap so dragging only shifts a server-side layer.
+static bool build_settings_body_cache(View *v, double scale, int bottom,
+                                      bool force, XRenderPictFormat *fmt) {
+    int cw = (int)(settings_page_width() * scale + 0.999999);
+    int ch = (int)(bottom * scale + 0.999999);
+    if (!force && v->settings_body_pic && v->settings_body_w == cw &&
+        v->settings_body_h == ch && v->settings_body_bottom == bottom &&
+        v->settings_body_scale == scale)
+        return true;
+    free_settings_body_cache(v);
+    if (cw <= 0 || ch <= 0) return false;
+    Display *d = v->d;
+    Pixmap pix = XCreatePixmap(d, v->win, cw, ch, fmt->depth);
+    cairo_surface_t *surface = cairo_xlib_surface_create_with_xrender_format(
+        d, pix, DefaultScreenOfDisplay(d), fmt, cw, ch);
+    cairo_t *c = cairo_create(surface);
+    cairo_set_operator(c, CAIRO_OPERATOR_CLEAR);
+    cairo_paint(c);
+    cairo_set_operator(c, CAIRO_OPERATOR_OVER);
+    settings_draw_body_scaled(c, &v->settings, scale);
+    cairo_status_t status = cairo_status(c);
+    cairo_destroy(c);
+    cairo_surface_destroy(surface);
+    if (status != CAIRO_STATUS_SUCCESS) {
+        fprintf(stderr, "CarPlay settings body cache unavailable: %s\n",
+                cairo_status_to_string(status));
+        XFreePixmap(d, pix);
+        return false;
+    }
+    Picture pic = XRenderCreatePicture(d, pix, fmt, 0, NULL);
+    if (!pic) {
+        XFreePixmap(d, pix);
+        return false;
+    }
+    v->settings_body_pix = pix;
+    v->settings_body_pic = pic;
+    v->settings_body_w = cw;
+    v->settings_body_h = ch;
+    v->settings_body_bottom = bottom;
+    v->settings_body_scale = scale;
+    return true;
+}
+
+static void build_overlay(View *v, bool keep_body_cache) {
     if (!v->allplay) return;
     if (v->overlay) XRenderFreePicture(v->d, v->overlay);
     settings_place(&v->settings, v->qtcar_native, v->window.w, content_height(v),
@@ -174,23 +231,93 @@ static void update_overlay(View *v) {
         v->overlay = None;
         return;
     }
+    if (!v->settings.open) {
+        settings_discard_cache(&v->settings);
+        free_settings_body_cache(v);
+        Pixmap pix = XCreatePixmap(d, v->win, w, h, fmt->depth);
+        cairo_surface_t *surface = cairo_xlib_surface_create_with_xrender_format(
+            d, pix, DefaultScreenOfDisplay(d), fmt, w, h);
+        cairo_t *c = cairo_create(surface);
+        settings_draw(c, &v->settings, w, h);
+        cairo_status_t status = cairo_status(c);
+        cairo_destroy(c);
+        cairo_surface_destroy(surface);
+        if (status == CAIRO_STATUS_SUCCESS) {
+            v->overlay = XRenderCreatePicture(d, pix, fmt, 0, NULL);
+        } else {
+            fprintf(stderr, "CarPlay settings unavailable: %s\n", cairo_status_to_string(status));
+            settings_clear_hotspot_info(&v->settings);
+            v->allplay = v->settings.open = false;
+            v->overlay = None;
+        }
+        XFreePixmap(d, pix);
+        return;
+    }
+
+    double scale, tx, ty, body;
+    settings_page_metrics(w, h, &scale, &tx, &ty, &body);
+    int bottom = settings_body_extent(&v->settings);
+    bool cached = build_settings_body_cache(v, scale, bottom, !keep_body_cache, fmt);
     Pixmap pix = XCreatePixmap(d, v->win, w, h, fmt->depth);
+    Picture out_pic = XRenderCreatePicture(d, pix, fmt, 0, NULL);
     cairo_surface_t *surface = cairo_xlib_surface_create_with_xrender_format(
         d, pix, DefaultScreenOfDisplay(d), fmt, w, h);
-    cairo_t *c = cairo_create(surface);
-    settings_draw(c, &v->settings, w, h);
-    cairo_status_t status = cairo_status(c);
-    cairo_destroy(c);
+    cairo_status_t status = CAIRO_STATUS_SUCCESS;
+    if (cached) {
+        cairo_t *c = cairo_create(surface);
+        settings_draw_backdrop(c, &v->settings, w, h);
+        status = cairo_status(c);
+        cairo_destroy(c);
+        cairo_surface_flush(surface);
+        if (status == CAIRO_STATUS_SUCCESS) {
+            int dx = (int)(tx + 0.5);
+            int dy = settings_body_clip_top(w, h);
+            int sy = (int)(dy - ty + v->settings.scroll_y + 0.5);
+            int width = v->settings_body_w;
+            if (dx < 0) { width += dx; dx = 0; }
+            if (dx + width > w) width = w - dx;
+            int height = h - dy;
+            if (sy < 0) { dy -= sy; height += sy; sy = 0; }
+            if (sy + height > v->settings_body_h) height = v->settings_body_h - sy;
+            if (width > 0 && height > 0 && sy >= 0)
+                XRenderComposite(d, PictOpOver, v->settings_body_pic, None, out_pic,
+                                 0, sy, 0, 0, dx, dy, width, height);
+        }
+        cairo_surface_mark_dirty(surface);
+        cairo_t *c2 = cairo_create(surface);
+        if (status == CAIRO_STATUS_SUCCESS) {
+            settings_draw_overlay(c2, &v->settings, w, h);
+            status = cairo_status(c2);
+        }
+        cairo_destroy(c2);
+    } else {
+        cairo_t *c = cairo_create(surface);
+        settings_draw(c, &v->settings, w, h);
+        status = cairo_status(c);
+        cairo_destroy(c);
+    }
     cairo_surface_destroy(surface);
-    if (status == CAIRO_STATUS_SUCCESS) {
-        v->overlay = XRenderCreatePicture(d, pix, fmt, 0, NULL);
+    if (status == CAIRO_STATUS_SUCCESS && out_pic != None) {
+        v->overlay = out_pic;
+        out_pic = None;
     } else {
         fprintf(stderr, "CarPlay settings unavailable: %s\n", cairo_status_to_string(status));
         settings_clear_hotspot_info(&v->settings);
         v->allplay = v->settings.open = false;
         v->overlay = None;
     }
+    if (out_pic) XRenderFreePicture(d, out_pic);
     XFreePixmap(d, pix);
+}
+
+static void update_overlay(View *v) {
+    build_overlay(v, false);
+}
+
+// Dragging only shifts the cached body inside the viewport; avoid re-rasterizing
+// all settings rows on every touch-move event.
+static void update_overlay_scroll(View *v) {
+    build_overlay(v, true);
 }
 
 // When magnifying, align the outer pixel centers. Otherwise bilinear
@@ -1235,7 +1362,8 @@ static int run(View *v, Atom close_atom, Atom protocols, Atom input) {
         if (refreshed || (v->settings.open && v->settings_scrolled)) {
             // A refreshed list may place a different phone under the finger.
             if (refreshed && v->settings_action >= SETTINGS_CONNECT) v->settings_action = SETTINGS_NONE;
-            update_overlay(v);
+            if (refreshed) update_overlay(v);
+            else update_overlay_scroll(v);
             present(v);
         }
         v->settings_scrolled = false;
@@ -1528,6 +1656,7 @@ int main(int argc, char **argv) {
         const CarPlayRestoreSettings restore = allplay_read_restore(d, v.restore_atom);
         v.settings.auto_restore = restore.enabled;
         v.settings.restore_seconds = restore.seconds;
+        settings_restore_load(&v.settings);
     }
     XMapWindow(d, v.win);
     if (standalone || v.qtcar_native) {
@@ -1572,6 +1701,8 @@ int main(int argc, char **argv) {
     if (v.hud.picture) XRenderFreePicture(d, v.hud.picture);
     if (v.hud.underlay) XRenderFreePicture(d, v.hud.underlay);
     if (v.park.frame) XFreePixmap(d, v.park.frame);
+    free_settings_body_cache(&v);
+    settings_discard_cache(&v.settings);
     if (v.overlay) XRenderFreePicture(d, v.overlay);
     XRenderFreePicture(d, v.source);
     // Pictures associated with a window are freed when that window is destroyed.

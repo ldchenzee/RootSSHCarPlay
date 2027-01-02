@@ -4,11 +4,13 @@
 #include "seat_adjust.h"
 #define CARPLAY_CONTROLS_CAIRO
 #include "carplay_controls.h"
+#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/statvfs.h>
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
@@ -68,6 +70,46 @@ static void nav_volume_load(CarPlaySettings *s) {
     }
     s->nav_volume = value;
     s->nav_volume_ready = true;
+}
+
+static const char *restore_settings_path(void) {
+    const char *path = getenv("ALLPLAY_RESTORE_FILE");
+    return path && *path ? path : ALLPLAY_RESTORE_SETTINGS_FILE;
+}
+
+static void restore_settings_save(const CarPlaySettings *s);
+
+void settings_restore_load(CarPlaySettings *s) {
+    FILE *f = fopen(restore_settings_path(), "r");
+    if (!f) {
+        // Seed the persistent copy from the current X11 preference so an
+        // existing install also survives a full display/car restart.
+        if (s->restore_seconds >= ALLPLAY_RESTORE_MIN_SECONDS &&
+            s->restore_seconds <= ALLPLAY_RESTORE_MAX_SECONDS)
+            restore_settings_save(s);
+        return;
+    }
+    unsigned enabled = 0, seconds = 0;
+    char extra = 0;
+    bool ok = fscanf(f, "%u %u %c", &enabled, &seconds, &extra) == 2 &&
+              enabled <= 1 && seconds >= ALLPLAY_RESTORE_MIN_SECONDS &&
+              seconds <= ALLPLAY_RESTORE_MAX_SECONDS;
+    fclose(f);
+    if (!ok) return;
+    s->auto_restore = enabled != 0;
+    s->restore_seconds = seconds;
+}
+
+static void restore_settings_save(const CarPlaySettings *s) {
+    const char *path = restore_settings_path();
+    char tmp[256];
+    int n = snprintf(tmp, sizeof tmp, "%s.tmp.%ld", path, (long)getpid());
+    if (n <= 0 || (size_t)n >= sizeof tmp) return;
+    FILE *f = fopen(tmp, "w");
+    if (!f) return;
+    bool ok = fprintf(f, "%u %u\n", s->auto_restore ? 1u : 0u, s->restore_seconds) > 0;
+    if (fclose(f) != 0) ok = false;
+    if (!ok || rename(tmp, path) != 0) unlink(tmp);
 }
 
 static void nav_volume_save(unsigned value) {
@@ -235,6 +277,8 @@ static bool sync_confirmed(ConfirmedSwitch *s, int state, long long now) {
     return changed;
 }
 
+static int qt_patch_state_read(void);
+
 static bool refresh_switches(CarPlaySettings *s, long long now) {
     // Each snapshot is atomically replaced in /run. Reopen it to follow
     // restarts and changes made outside the settings page.
@@ -261,6 +305,20 @@ static bool refresh_switches(CarPlaySettings *s, long long now) {
     if (sync_confirmed(&s->theater, available ? next.theater : -1, now)) changed = true;
     if (sync_confirmed(&s->megaphone, available ? next.megaphone : -1, now)) changed = true;
     if (sync_confirmed(&s->seat, seat_state_read(), now)) changed = true;
+    {
+        int before = s->qt_patch.state;
+        bool pending = s->qt_patch.wait_until != 0;
+        if (sync_confirmed(&s->qt_patch, qt_patch_state_read(), now)) {
+            changed = true;
+            if (pending && before != s->qt_patch.state && s->qt_patch.state >= 0 &&
+                !s->qt_patch.wait_until) {
+                snprintf(s->toast, sizeof s->toast, "%s",
+                         s->qt_patch.state > 0 ? "已开启「QtCar 防重启补丁」"
+                                               : "已关闭「QtCar 防重启补丁」");
+                s->toast_until = now + 2400;
+            }
+        }
+    }
     if (available) {
         if (sync_switch(&s->bluetooth, next.bluetooth, next.pending, 1, now)) changed = true;
         if (sync_switch(&s->hotspot, next.hotspot, next.pending, 2, now)) changed = true;
@@ -275,9 +333,14 @@ enum {
     SWITCH_X = 1064,
     BT_SEG_W = 216, BT_SEG_H = 48, BT_SEG_X = SWITCH_X - 46 - 16 - BT_SEG_W,
     BT_SEG_PAD = 4, BT_SEG_GAP = 2, BT_SEG_BTN_W = 68, BT_SEG_BTN_H = 40,
-    WIRE_TOP = 132, ROW_H = 83, FIRST_Y = WIRE_TOP + ROW_H/2,
-    REPAIR_Y = 316, REPAIR_H = 84,
-    DEVICES_Y = 430, LIST_Y = 452, DEVICE_ROW_H = 76,
+    STATE_SHIFT = 296, STATE_TITLE_Y = 113,
+    SENSOR_Y = 132, SENSOR_H = 136, SENSOR_GAP = 16,
+    OPTIMIZE_Y = SENSOR_Y + SENSOR_H + 10, OPTIMIZE_H = 104,
+    OPTIMIZE_BTN_X = 840, OPTIMIZE_BTN_W = 260, OPTIMIZE_BTN_H = 68,
+    WIRE_TITLE_Y = 113 + STATE_SHIFT,
+    WIRE_TOP = 132 + STATE_SHIFT, ROW_H = 83, FIRST_Y = WIRE_TOP + ROW_H/2,
+    REPAIR_Y = 316 + STATE_SHIFT, REPAIR_H = 84,
+    DEVICES_Y = 430 + STATE_SHIFT, LIST_Y = 452 + STATE_SHIFT, DEVICE_ROW_H = 76,
     ADVANCED_HEADER_H = 54, ADVANCED_ROW_H = 78,
     HOTSPOT_INFO_H = 64,
     DELAY_STEP = 56, DELAY_X = 992, DELAY_RADIUS = 25,
@@ -287,7 +350,9 @@ enum {
     NEXT_X = SEARCH_X - SEARCH_W/2 - 64, PREVIOUS_X = NEXT_X - 176,
     CONNECT_X = 876, FORGET_X = 1016, KEEP_X = 420, CONFIRM_X = 760,
     CONFIRM_Y = PAGE_H/2 + 100,
-    SERVICE_BTN_X = 1030, SERVICE_BTN_W = 126, SERVICE_BTN_H = 50,
+    SERVICE_BTN_X = 1030, SERVICE_BTN_W = 136, SERVICE_BTN_H = 50,
+    QT_RESTART_W = 188, QT_RESTART_H = 54,
+    QT_RESTART_X = SWITCH_X - 46 - 10 - QT_RESTART_W,
     SERVICE_CARD_X = 300, SERVICE_CARD_Y = 300, SERVICE_CARD_W = 580, SERVICE_CARD_H = 400,
     SERVICE_CANCEL_X = 592, SERVICE_CONFIRM_X = 770, SERVICE_BTN_Y = 642,
     SERVICE_CANCEL_W = 160, SERVICE_CONFIRM_W = 170,
@@ -295,6 +360,9 @@ enum {
     STRIP_H = 80, STRIP_STEP = 172
 };
 static const double tau = 6.283185307179586;
+enum { CONFIRM_ARM_MS = 5000 };
+static const char QT_RESTART_ARM_PROMPT[] = "再点一次「重启 QtCar」确认重启";
+static const char SERVICE_ARM_PROMPT[] = "再点一次「进入」确认进入维修模式（请挂 P 挡）";
 
 static double page_scale(int w, int h) {
     double scale = w < PAGE_W ? (double)w / PAGE_W : 1;
@@ -330,7 +398,7 @@ static int hotspot_info_height(const CarPlaySettings *s) {
 }
 
 static int advanced_height(const CarPlaySettings *s) {
-    return ADVANCED_ROW_H * (s->native ? 9 : 2) + hotspot_info_height(s);
+    return ADVANCED_ROW_H * (s->native ? 10 : 2) + hotspot_info_height(s);
 }
 
 // The original settings page defines the initial scale and top inset.
@@ -343,12 +411,33 @@ static int scroll_limit(const CarPlaySettings *s, int w, int h) {
     return overflow > 0 ? (int)(overflow + .5) : 0;
 }
 
+static int body_bottom(const CarPlaySettings *s) {
+    if (searching(s)) return PAGE_H;
+    int bottom = advanced_top(s) + advanced_height(s) + BOTTOM_PAD;
+    return bottom > PAGE_H ? bottom : PAGE_H;
+}
+
+static bool cancel_confirm_arms(CarPlaySettings *s) {
+    bool had = s->qt_restart_armed || s->service_armed;
+    s->qt_restart_armed = false;
+    s->qt_restart_armed_until = 0;
+    s->service_armed = false;
+    s->service_armed_until = 0;
+    if (had && (!strcmp(s->toast, QT_RESTART_ARM_PROMPT) ||
+                !strcmp(s->toast, SERVICE_ARM_PROMPT))) {
+        s->toast[0] = 0;
+        s->toast_until = 0;
+    }
+    return had;
+}
+
 bool settings_scroll(CarPlaySettings *s, int w, int h, int delta_pixels) {
     if ((s->confirm_id[0] || s->confirm_service) && delta_pixels) return false;
+    bool changed = delta_pixels && cancel_confirm_arms(s);
     int limit = scroll_limit(s, w, h);
     long long target = (long long)s->scroll_y + delta_pixels;
     int offset = target < 0 ? 0 : target > limit ? limit : (int)target;
-    if (offset == s->scroll_y) return false;
+    if (offset == s->scroll_y) return changed;
     s->scroll_y = offset;
     return true;
 }
@@ -528,6 +617,320 @@ static bool refresh_service_mode(CarPlaySettings *s, long long now) {
     return changed;
 }
 
+
+static bool read_text_file(const char *path, char *buf, size_t cap) {
+    FILE *f = fopen(path, "r");
+    if (!f) return false;
+    size_t n = fread(buf, 1, cap - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    return n > 0;
+}
+
+static void trim_text(char *s) {
+    char *p = s;
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') ++p;
+    if (p != s) memmove(s, p, strlen(p) + 1);
+    size_t n = strlen(s);
+    while (n && (s[n-1] == ' ' || s[n-1] == '\t' || s[n-1] == '\r' || s[n-1] == '\n')) s[--n] = 0;
+}
+
+// Read temp1_input from the hwmon device whose name matches want.
+static int hwmon_temp(const char *want) {
+    DIR *dir = opendir("/sys/class/hwmon");
+    if (!dir) return -1;
+    int result = -1;
+    struct dirent *ent;
+    while ((ent = readdir(dir)) != NULL) {
+        if (strncmp(ent->d_name, "hwmon", 5)) continue;
+        char path[512], name[64];
+        snprintf(path, sizeof path, "/sys/class/hwmon/%s/name", ent->d_name);
+        if (!read_text_file(path, name, sizeof name)) continue;
+        trim_text(name);
+        if (strcmp(name, want)) continue;
+        snprintf(path, sizeof path, "/sys/class/hwmon/%s/temp1_input", ent->d_name);
+        if (!read_text_file(path, name, sizeof name)) continue;
+        long long raw = strtoll(name, NULL, 10);
+        if (raw > -1000 && raw < 200000) result = (int)((raw + 500) / 1000);
+        break;
+    }
+    closedir(dir);
+    return result;
+}
+
+static bool cpu_stat_read(unsigned long long *total, unsigned long long *idle) {
+    FILE *f = fopen("/proc/stat", "r");
+    if (!f) return false;
+    char line[256];
+    bool ok = fgets(line, sizeof line, f) != NULL;
+    if (f) fclose(f);
+    if (!ok) return false;
+    unsigned long long v[8] = {0};
+    int n = sscanf(line, "cpu %llu %llu %llu %llu %llu %llu %llu %llu",
+                   &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7]);
+    if (n < 4) return false;
+    unsigned long long sum = 0;
+    for (int i = 0; i < n; ++i) sum += v[i];
+    *total = sum;
+    *idle = v[3] + (n > 4 ? v[4] : 0);
+    return true;
+}
+
+static int cpu_load_pct(int cores) {
+    FILE *f = fopen("/proc/loadavg", "r");
+    double load = 0;
+    if (!f) return 0;
+    if (fscanf(f, "%lf", &load) != 1) load = 0;
+    fclose(f);
+    if (cores <= 0) cores = 1;
+    int pct = (int)(load * 100.0 / cores + .5);
+    return pct < 0 ? 0 : pct > 100 ? 100 : pct;
+}
+
+static bool mem_status(int *pct_out, char *detail, size_t cap) {
+    FILE *f = fopen("/proc/meminfo", "r");
+    if (!f) return false;
+    unsigned long long total = 0, avail = 0, free_kb = 0, buffers = 0, cached = 0;
+    char line[256];
+    while (fgets(line, sizeof line, f)) {
+        unsigned long long value = 0;
+        if (sscanf(line, "MemTotal: %llu kB", &value) == 1) total = value;
+        else if (sscanf(line, "MemAvailable: %llu kB", &value) == 1) avail = value;
+        else if (sscanf(line, "MemFree: %llu kB", &value) == 1) free_kb = value;
+        else if (sscanf(line, "Buffers: %llu kB", &value) == 1) buffers = value;
+        else if (sscanf(line, "Cached: %llu kB", &value) == 1) cached = value;
+    }
+    fclose(f);
+    if (!total) return false;
+    if (!avail) avail = free_kb + buffers + cached;
+    unsigned long long used = total > avail ? total - avail : 0;
+    if (pct_out) *pct_out = (int)((used * 100 + total / 2) / total);
+    if (detail && cap)
+        snprintf(detail, cap, "%.1f / %.1fG", used / 1024.0 / 1000.0, total / 1024.0 / 1000.0);
+    return true;
+}
+
+static bool disk_status(int *pct_out, char *detail, size_t cap) {
+    static const char *const paths[] = {"/opt/games/usr", "/home", "/"};
+    struct statvfs st;
+    const char *path = NULL;
+    for (size_t i = 0; i < sizeof paths / sizeof paths[0]; ++i) {
+        if (statvfs(paths[i], &st) == 0 && st.f_blocks) { path = paths[i]; break; }
+    }
+    if (!path) return false;
+    unsigned long long frs = st.f_frsize ? st.f_frsize : 4096;
+    unsigned long long total = (unsigned long long)st.f_blocks * frs;
+    unsigned long long free_bytes = (unsigned long long)st.f_bfree * frs;
+    unsigned long long avail = (unsigned long long)st.f_bavail * frs;
+    unsigned long long used = total > free_bytes ? total - free_bytes : 0;
+    unsigned long long denom = used + avail;
+    if (pct_out) *pct_out = denom ? (int)((used * 100 + denom / 2) / denom) : 0;
+    if (detail && cap)
+        snprintf(detail, cap, "%.1f / %.0fG", used / 1073741824.0, total / 1073741824.0);
+    return true;
+}
+
+static double sensor_card_width(void) {
+    return (PAGE_W - 2*MARGIN - 2*SENSOR_GAP) / 3.0;
+}
+
+static double sensor_card_left(int index) {
+    return MARGIN + index * (sensor_card_width() + SENSOR_GAP);
+}
+
+static void sensor_temp_text(int temp, char *out, size_t cap) {
+    if (temp < 0) snprintf(out, cap, "--°C");
+    else snprintf(out, cap, "%d°C", temp);
+}
+
+static bool sensor_sample(CarPlaySettings *s, long long now) {
+    const bool first = !s->sensors_ready;
+    const int old_cpu = first ? -999 : s->cpu_pct;
+    const int old_ct = first ? -999 : s->cpu_temp;
+    const int old_mt = first ? -999 : s->mem_temp;
+    const int old_dt = first ? -999 : s->disk_temp;
+    const int old_mp = first ? -999 : s->mem_pct;
+    const int old_dp = first ? -999 : s->disk_pct;
+    const int old_cores = first ? -999 : s->cpu_cores;
+    char old_mem[32] = "", old_disk[32] = "";
+    if (!first) {
+        snprintf(old_mem, sizeof old_mem, "%s", s->mem_detail);
+        snprintf(old_disk, sizeof old_disk, "%s", s->disk_detail);
+    }
+
+    int cores = (int)sysconf(_SC_NPROCESSORS_ONLN);
+    if (cores <= 0) cores = 1;
+    unsigned long long total = 0, idle = 0;
+    bool stat_ok = cpu_stat_read(&total, &idle);
+    int cpu_pct = first ? cpu_load_pct(cores) : s->cpu_pct;
+    if (!first && stat_ok && s->sensor_total && total > s->sensor_total) {
+        unsigned long long dt = total - s->sensor_total;
+        unsigned long long di = idle >= s->sensor_idle ? idle - s->sensor_idle : 0;
+        if (dt) cpu_pct = (int)(((dt > di ? dt - di : 0) * 100 + dt / 2) / dt);
+        if (cpu_pct < 0) cpu_pct = 0;
+        if (cpu_pct > 100) cpu_pct = 100;
+    }
+    if (stat_ok) {
+        s->sensor_total = total;
+        s->sensor_idle = idle;
+    }
+
+    int cpu_temp = first ? -1 : s->cpu_temp;
+    int mem_temp = first ? -1 : s->mem_temp;
+    int disk_temp = first ? -1 : s->disk_temp;
+    int t = hwmon_temp("k10temp");
+    if (t >= 0) cpu_temp = t;
+    t = hwmon_temp("lm75");
+    if (t < 0) t = hwmon_temp("tmp75b");
+    if (t >= 0) mem_temp = t;
+    t = hwmon_temp("nvme");
+    if (t >= 0) disk_temp = t;
+
+    int mem_pct = first ? 0 : s->mem_pct;
+    int disk_pct = first ? 0 : s->disk_pct;
+    char mem_detail[32] = "", disk_detail[32] = "";
+    mem_status(&mem_pct, mem_detail, sizeof mem_detail);
+    disk_status(&disk_pct, disk_detail, sizeof disk_detail);
+
+    bool changed = first || cpu_pct != old_cpu || cpu_temp != old_ct || mem_temp != old_mt ||
+                   disk_temp != old_dt || mem_pct != old_mp || disk_pct != old_dp ||
+                   cores != old_cores || strcmp(mem_detail, old_mem) || strcmp(disk_detail, old_disk);
+    s->sensors_ready = true;
+    s->cpu_pct = cpu_pct;
+    s->cpu_temp = cpu_temp;
+    s->cpu_cores = cores;
+    s->mem_pct = mem_pct;
+    s->mem_temp = mem_temp;
+    s->disk_pct = disk_pct;
+    s->disk_temp = disk_temp;
+    snprintf(s->mem_detail, sizeof s->mem_detail, "%s", mem_detail);
+    snprintf(s->disk_detail, sizeof s->disk_detail, "%s", disk_detail);
+    s->sensor_next = now + 2000;
+    return changed;
+}
+
+static const char *optimize_state_path(void) {
+    const char *path = getenv("ALLPLAY_ROOTD_OPTIMIZE");
+    return path && *path ? path : "/run/allplay-rootd.optimize";
+}
+
+static bool optimize_state_read(char *status, size_t capacity, long long *stamp,
+                                int *procs, int *mem_mb, int *garbage_kb) {
+    FILE *f = fopen(optimize_state_path(), "r");
+    if (!f) return false;
+    char value[24] = "";
+    long long ms = 0;
+    int p = 0, m = 0, g = 0;
+    int n = fscanf(f, "%23s %lld %d %d %d", value, &ms, &p, &m, &g);
+    fclose(f);
+    if (n < 2 || !value[0]) return false;
+    snprintf(status, capacity, "%s", value);
+    if (stamp) *stamp = ms;
+    if (procs) *procs = p;
+    if (mem_mb) *mem_mb = m;
+    if (garbage_kb) *garbage_kb = g;
+    return true;
+}
+
+static const char *qt_patch_state_path(void) {
+    const char *path = getenv("ALLPLAY_ROOTD_QT_PATCH");
+    return path && *path ? path : "/run/allplay-rootd.qtpatch";
+}
+
+static int qt_patch_state_read(void) {
+    FILE *f = fopen(qt_patch_state_path(), "re");
+    if (!f) return -1;
+    char tag[8] = "";
+    int value = -1;
+    int n = fscanf(f, "%7s %d", tag, &value);
+    fclose(f);
+    if (n != 2 || strcmp(tag, "v1") || (value != 0 && value != 1)) return -1;
+    return value;
+}
+
+static bool refresh_optimize(CarPlaySettings *s, long long now) {
+    bool changed = false;
+    if (s->optimize_error[0] && now >= s->optimize_error_until) {
+        s->optimize_error[0] = 0;
+        changed = true;
+    }
+    if (s->optimize_pending) {
+        char status[24] = "";
+        long long stamp = 0;
+        int procs = 0, mem_mb = 0, garbage_kb = 0;
+        bool done = optimize_state_read(status, sizeof status, &stamp, &procs, &mem_mb, &garbage_kb) &&
+                    stamp >= s->optimize_request_ms;
+        if (done && !strcmp(status, "done")) {
+            s->optimize_pending = false;
+            s->optimize_done = true;
+            s->optimize_error[0] = 0;
+            double mb = garbage_kb / 1024.0;
+            if (procs > 0 && garbage_kb > 0)
+                snprintf(s->optimize_summary, sizeof s->optimize_summary,
+                         "上次已清理 %d 个进程 · 释放 %dMB · %.1fMB 缓存", procs, mem_mb, mb);
+            else if (procs > 0)
+                snprintf(s->optimize_summary, sizeof s->optimize_summary,
+                         "上次已清理 %d 个进程 · 释放 %dMB", procs, mem_mb);
+            else if (garbage_kb > 0)
+                snprintf(s->optimize_summary, sizeof s->optimize_summary,
+                         "上次已清理 %.1fMB 日志缓存", mb);
+            else
+                snprintf(s->optimize_summary, sizeof s->optimize_summary,
+                         "当前已很干净，暂无可清理的无用进程和缓存");
+            if (procs > 0 || garbage_kb > 0)
+                snprintf(s->toast, sizeof s->toast, "优化完成：清理 %d 个进程 · %.1fMB 日志缓存",
+                         procs, mb);
+            else
+                snprintf(s->toast, sizeof s->toast, "优化完成：当前已很干净");
+            s->toast_until = now + 2800;
+            changed = true;
+        } else if (done && !strcmp(status, "failed")) {
+            s->optimize_pending = false;
+            snprintf(s->optimize_error, sizeof s->optimize_error, "优化失败，请重试");
+            s->optimize_error_until = now + 3500;
+            snprintf(s->toast, sizeof s->toast, "优化失败，请重试");
+            s->toast_until = now + 3500;
+            changed = true;
+        } else if (s->optimize_pending && now >= s->optimize_deadline) {
+            s->optimize_pending = false;
+            snprintf(s->optimize_error, sizeof s->optimize_error, "请求超时，请重试");
+            s->optimize_error_until = now + 3500;
+            snprintf(s->toast, sizeof s->toast, "优化请求超时，请重试");
+            s->toast_until = now + 3500;
+            changed = true;
+        }
+        if (s->optimize_pending) changed = true; // keep the spinner moving
+    }
+    if (s->toast[0] && now >= s->toast_until) {
+        s->toast[0] = 0;
+        changed = true;
+    }
+    return changed;
+}
+
+static bool refresh_confirm_arms(CarPlaySettings *s, long long now) {
+    bool changed = false;
+    if (s->qt_restart_armed && now >= s->qt_restart_armed_until) {
+        s->qt_restart_armed = false;
+        s->qt_restart_armed_until = 0;
+        if (!strcmp(s->toast, QT_RESTART_ARM_PROMPT)) {
+            s->toast[0] = 0;
+            s->toast_until = 0;
+        }
+        changed = true;
+    }
+    if (s->service_armed && now >= s->service_armed_until) {
+        s->service_armed = false;
+        s->service_armed_until = 0;
+        if (!strcmp(s->toast, SERVICE_ARM_PROMPT)) {
+            s->toast[0] = 0;
+            s->toast_until = 0;
+        }
+        changed = true;
+    }
+    return changed;
+}
+
 bool settings_refresh(CarPlaySettings *s) {
     long long now = now_ms();
     if (now < s->next_refresh) return false;
@@ -535,6 +938,11 @@ bool settings_refresh(CarPlaySettings *s) {
     bool changed = refresh_switches(s, now);
     if (refresh_repair(s, now)) changed = true;
     if (refresh_service_mode(s, now)) changed = true;
+    if (refresh_confirm_arms(s, now)) changed = true;
+    if (refresh_optimize(s, now)) changed = true;
+    if (!s->sensors_ready || now >= s->sensor_next) {
+        if (sensor_sample(s, now)) changed = true;
+    }
     const char *path = getenv("ALLPLAY_ROOTD_DEVICES");
     PairedDevices next = {0};
     bool available = devices_read(path && *path ? path : DEVICES_PATH, &next);
@@ -632,6 +1040,12 @@ static SettingsAction seat_action(const CarPlaySettings *s) {
     return control->state ? SETTINGS_SEAT_OFF : SETTINGS_SEAT_ON;
 }
 
+static SettingsAction qt_patch_action(const CarPlaySettings *s) {
+    const ConfirmedSwitch *control = &s->qt_patch;
+    if (control->state < 0 || control->wait_until) return SETTINGS_DISABLED;
+    return control->state ? SETTINGS_QT_PATCH_OFF : SETTINGS_QT_PATCH_ON;
+}
+
 static SettingsAction advanced_action(const CarPlaySettings *s, double x, double y) {
     if (!s->native) {
         if (y < ADVANCED_ROW_H) return confirmed_action(s, false);
@@ -666,6 +1080,13 @@ static SettingsAction advanced_action(const CarPlaySettings *s, double x, double
         return SETTINGS_DISABLED;
     }
     if (y < 9 * ADVANCED_ROW_H) {
+        const double cy = 8.5 * ADVANCED_ROW_H;
+        if (x >= QT_RESTART_X - 4 && x < QT_RESTART_X + QT_RESTART_W + 4 &&
+            y >= cy - QT_RESTART_H / 2.0 - 6 && y < cy + QT_RESTART_H / 2.0 + 6)
+            return SETTINGS_QT_RESTART;
+        return qt_patch_action(s);
+    }
+    if (y < 10 * ADVANCED_ROW_H) {
         if (s->confirm_service || s->service_pending) return SETTINGS_DISABLED;
         return SETTINGS_SERVICE_MODE;
     }
@@ -714,6 +1135,22 @@ SettingsAction settings_hit(const CarPlaySettings *s, int w, int h, long x, long
     }
     if (py < HEADER_H || px < MARGIN || px >= PAGE_W - MARGIN) return SETTINGS_NONE;
     py += s->scroll_y / scale;
+    if (py >= SENSOR_Y && py < SENSOR_Y + SENSOR_H) {
+        for (int i = 0; i < 3; ++i) {
+            double lx = sensor_card_left(i);
+            if (px >= lx && px < lx + sensor_card_width()) return SETTINGS_SENSOR_CPU + i;
+        }
+        return SETTINGS_DISABLED;
+    }
+    if (py >= OPTIMIZE_Y && py < OPTIMIZE_Y + OPTIMIZE_H) {
+        if (!s->native || s->optimize_pending || searching(s) || s->confirm_id[0] ||
+            s->confirm_service) return SETTINGS_DISABLED;
+        double cy = OPTIMIZE_Y + OPTIMIZE_H / 2.0;
+        if (px >= OPTIMIZE_BTN_X - 4 && px < OPTIMIZE_BTN_X + OPTIMIZE_BTN_W + 4 &&
+            py >= cy - OPTIMIZE_BTN_H / 2.0 - 6 && py < cy + OPTIMIZE_BTN_H / 2.0 + 6)
+            return SETTINGS_OPTIMIZE;
+        return SETTINGS_DISABLED;
+    }
     if (!searching(s)) {
         double y_in_group = py - advanced_top(s);
         if (y_in_group >= 0 && y_in_group < advanced_height(s))
@@ -769,6 +1206,23 @@ void settings_activate(CarPlaySettings *s, SettingsAction action) {
     if (s->confirm_service && action != SETTINGS_SERVICE_CANCEL &&
         action != SETTINGS_SERVICE_CONFIRM)
         return;
+    // Touching any other control cancels an armed confirmation.
+    if (action != SETTINGS_QT_RESTART && s->qt_restart_armed) {
+        s->qt_restart_armed = false;
+        s->qt_restart_armed_until = 0;
+        if (!strcmp(s->toast, QT_RESTART_ARM_PROMPT)) {
+            s->toast[0] = 0;
+            s->toast_until = 0;
+        }
+    }
+    if (action != SETTINGS_SERVICE_MODE && s->service_armed) {
+        s->service_armed = false;
+        s->service_armed_until = 0;
+        if (!strcmp(s->toast, SERVICE_ARM_PROMPT)) {
+            s->toast[0] = 0;
+            s->toast_until = 0;
+        }
+    }
     if (action == SETTINGS_DISCOVER || (action >= SETTINGS_PAIR && action < SETTINGS_PAIR + SETTINGS_ROWS)) {
         // A new snapshot can arrive between the last repaint and release.
         // As on a refresh during a press, discard a stale row selection.
@@ -820,6 +1274,8 @@ void settings_activate(CarPlaySettings *s, SettingsAction action) {
         s->open = true;
         nav_volume_load(s);
         s->next_refresh = 0;
+        s->sensor_next = 0;
+        s->toast[0] = 0;
         settings_refresh(s);
         s->confirm_id[0] = 0;
         s->confirm_service = false;
@@ -880,6 +1336,7 @@ void settings_activate(CarPlaySettings *s, SettingsAction action) {
             --s->restore_seconds;
         if (action == SETTINGS_DELAY_INCREASE && s->restore_seconds < ALLPLAY_RESTORE_MAX_SECONDS)
             ++s->restore_seconds;
+        restore_settings_save(s);
         break;
     case SETTINGS_NAV_VOLUME_DECREASE:
     case SETTINGS_NAV_VOLUME_INCREASE: {
@@ -962,11 +1419,107 @@ void settings_activate(CarPlaySettings *s, SettingsAction action) {
         s->repair_notice = NULL;
         break;
     }
-    case SETTINGS_SERVICE_MODE:
+    case SETTINGS_OPTIMIZE: {
+        if (!s->native || !s->open || searching(s) || s->confirm_id[0] ||
+            s->confirm_service || s->optimize_pending) break;
+        long long now = now_ms();
+        s->optimize_request_ms = now;
+        if (!ask_allplay_rootd("optimize", "run")) {
+            snprintf(s->optimize_error, sizeof s->optimize_error, "请求发送失败，请重试");
+            s->optimize_error_until = now + 3500;
+            snprintf(s->toast, sizeof s->toast, "请求发送失败，请重试");
+            s->toast_until = now + 3500;
+            break;
+        }
+        s->optimize_pending = true;
+        s->optimize_deadline = now + 10000;
+        s->optimize_error[0] = 0;
+        s->optimize_summary[0] = 0;
+        s->toast[0] = 0;
+        break;
+    }
+    case SETTINGS_SENSOR_CPU:
+    case SETTINGS_SENSOR_MEM:
+    case SETTINGS_SENSOR_DISK: {
+        long long now = now_ms();
+        char temp[16];
+        if (action == SETTINGS_SENSOR_CPU) {
+            sensor_temp_text(s->cpu_temp, temp, sizeof temp);
+            snprintf(s->toast, sizeof s->toast, "CPU 使用率 %d%% · 温度 %s", s->cpu_pct, temp);
+        } else if (action == SETTINGS_SENSOR_MEM) {
+            sensor_temp_text(s->mem_temp, temp, sizeof temp);
+            snprintf(s->toast, sizeof s->toast, "内存使用率 %d%% · 温度 %s · %s",
+                     s->mem_pct, temp, s->mem_detail);
+        } else {
+            sensor_temp_text(s->disk_temp, temp, sizeof temp);
+            snprintf(s->toast, sizeof s->toast, "磁盘使用率 %d%% · 温度 %s · %s",
+                     s->disk_pct, temp, s->disk_detail);
+        }
+        s->toast_until = now + 2400;
+        break;
+    }
+    case SETTINGS_QT_PATCH_ON:
+    case SETTINGS_QT_PATCH_OFF: {
+        if (!s->native || !s->open || searching(s) || s->confirm_id[0] ||
+            s->confirm_service) break;
+        long long now = now_ms();
+        refresh_switches(s, now);
+        if (action != qt_patch_action(s)) break;
+        bool going_on = action == SETTINGS_QT_PATCH_ON;
+        bool sent = ask_allplay_rootd("qt-patch", going_on ? "on" : "off");
+        s->qt_patch.wait_until = sent ? now + 3000 : 0;
+        s->qt_patch.error = sent ? NULL : "发送失败，请重试";
+        break;
+    }
+    case SETTINGS_QT_RESTART: {
+        if (!s->native || !s->open || searching(s) || s->confirm_id[0] ||
+            s->confirm_service) break;
+        long long now = now_ms();
+        if (!s->qt_restart_armed || now >= s->qt_restart_armed_until) {
+            s->qt_restart_armed = true;
+            s->qt_restart_armed_until = now + CONFIRM_ARM_MS;
+            snprintf(s->toast, sizeof s->toast, "%s", QT_RESTART_ARM_PROMPT);
+            s->toast_until = s->qt_restart_armed_until;
+            break;
+        }
+        s->qt_restart_armed = false;
+        s->qt_restart_armed_until = 0;
+        s->toast[0] = 0;
+        if (!ask_allplay_rootd("qt-restart", "run")) {
+            snprintf(s->toast, sizeof s->toast, "请求发送失败，请重试");
+            s->toast_until = now + 3500;
+            break;
+        }
+        snprintf(s->toast, sizeof s->toast, "正在重启 QtCar…");
+        s->toast_until = now + 3000;
+        break;
+    }
+    case SETTINGS_SERVICE_MODE: {
         if (!s->native || !s->open || searching(s) || s->confirm_id[0] ||
             s->confirm_service || s->service_pending) break;
-        s->confirm_service = true;
+        long long now = now_ms();
+        if (!s->service_armed || now >= s->service_armed_until) {
+            s->service_armed = true;
+            s->service_armed_until = now + CONFIRM_ARM_MS;
+            snprintf(s->toast, sizeof s->toast, "%s", SERVICE_ARM_PROMPT);
+            s->toast_until = s->service_armed_until;
+            break;
+        }
+        s->service_armed = false;
+        s->service_armed_until = 0;
+        s->toast[0] = 0;
+        s->service_request_ms = now;
+        if (!ask_allplay_rootd("service-mode", "enter")) {
+            s->service_notice = "请求发送失败，请重试";
+            s->service_notice_until = now + 3500;
+            break;
+        }
+        s->service_pending = true;
+        s->service_deadline = now + 10000;
+        s->service_notice = "正在进入维修模式…";
+        s->service_notice_until = 0;
         break;
+    }
     case SETTINGS_SERVICE_CANCEL:
         s->confirm_service = false;
         break;
@@ -1353,8 +1906,8 @@ static void repair_bolt(cairo_t *c, int x, int y) {
     cairo_restore(c);
 }
 
-static void repair_refresh(cairo_t *c, int x, int y) {
-    icon_begin(c, x, y, 20, GREEN_ICON, 2.4);
+static void repair_refresh_size(cairo_t *c, int x, int y, int size) {
+    icon_begin(c, x, y, size, GREEN_ICON, 2.4);
     cairo_arc(c, 0, 0, 9, tau/2, 5.442);
     cairo_line_to(c, ix(21), iy(8));
     cairo_stroke(c);
@@ -1370,6 +1923,10 @@ static void repair_refresh(cairo_t *c, int x, int y) {
     cairo_line_to(c, ix(8), iy(16));
     cairo_stroke(c);
     cairo_restore(c);
+}
+
+static void repair_refresh(cairo_t *c, int x, int y) {
+    repair_refresh_size(c, x, y, 20);
 }
 
 static void repair_card(cairo_t *c, const CarPlaySettings *s) {
@@ -1430,6 +1987,220 @@ static void repair_card(cairo_t *c, const CarPlaySettings *s) {
     disc(c, left + 17, cy, 17, active ? 0xe3f5eb : 0xeef1ef);
     repair_refresh(c, left + 17, cy);
     label(c, action, left + 34 + 12, cy - 1, 24, true, active ? GREEN_ICON : MUTED);
+}
+
+
+static void cpu_icon(cairo_t *c, int x, int y) {
+    icon_begin(c, x, y, 27, BLUE_ICON, 1.9);
+    carplay_rounded(c, 0, 0, 11.5, 11.5, 2.2);
+    cairo_stroke(c);
+    cairo_rectangle(c, -2.2, -2.2, 4.4, 4.4);
+    cairo_stroke(c);
+    for (int i = -1; i <= 1; ++i) {
+        double d = i * 3.3;
+        cairo_move_to(c, d, -8.4); cairo_line_to(c, d, -5.75);
+        cairo_move_to(c, d, 5.75); cairo_line_to(c, d, 8.4);
+        cairo_move_to(c, -8.4, d); cairo_line_to(c, -5.75, d);
+        cairo_move_to(c, 5.75, d); cairo_line_to(c, 8.4, d);
+    }
+    cairo_stroke(c);
+    cairo_restore(c);
+}
+
+static void memory_icon(cairo_t *c, int x, int y) {
+    icon_begin(c, x, y, 27, GREEN_ICON, 1.9);
+    carplay_rounded(c, 0, 0, 15, 9.5, 2.2);
+    cairo_stroke(c);
+    cairo_rectangle(c, -5.0, -2.6, 3.2, 5.2);
+    cairo_rectangle(c, -0.7, -2.6, 3.2, 5.2);
+    cairo_rectangle(c, 3.6, -2.6, 1.9, 5.2);
+    cairo_stroke(c);
+    for (int i = -1; i <= 1; ++i) {
+        double d = i * 4.4;
+        cairo_move_to(c, d, -4.75); cairo_line_to(c, d, -7.5);
+        cairo_move_to(c, d, 4.75); cairo_line_to(c, d, 7.5);
+    }
+    cairo_stroke(c);
+    cairo_restore(c);
+}
+
+static void disk_icon(cairo_t *c, int x, int y) {
+    icon_begin(c, x, y, 27, BLUE_ICON, 1.9);
+    carplay_rounded(c, 0, -1.0, 16, 11.5, 2.4);
+    cairo_stroke(c);
+    cairo_move_to(c, -5.5, 2.0);
+    cairo_line_to(c, 4.5, 2.0);
+    cairo_stroke(c);
+    disc(c, 4.8, -4.5, 1.35, BLUE_ICON);
+    cairo_restore(c);
+}
+
+static void sensor_card(cairo_t *c, const CarPlaySettings *s, int index) {
+    static const char *const names[3] = {"CPU", "内存", "磁盘"};
+    const double x = sensor_card_left(index), y = SENSOR_Y, w = sensor_card_width();
+    const int pct = index == 0 ? s->cpu_pct : index == 1 ? s->mem_pct : s->disk_pct;
+    const int temp = index == 0 ? s->cpu_temp : index == 1 ? s->mem_temp : s->disk_temp;
+    const char *detail = index == 0 ? "" : index == 1 ? s->mem_detail : s->disk_detail;
+    char cores[24] = "";
+    if (index == 0) snprintf(cores, sizeof cores, "%d 核", s->cpu_cores);
+    if (index == 0) detail = cores;
+    const unsigned tile_bg = index == 1 ? GREEN_TILE : BLUE_TILE;
+    const unsigned accent = index == 1 ? GREEN_ICON : BLUE_ICON;
+
+    card_box(c, x, y, w, SENSOR_H, 26);
+    const int row_y = (int)(y + 42);
+    const int icon_cx = (int)(x + 22 + 24);
+    icon_tile(c, icon_cx, row_y, 48, tile_bg);
+    if (index == 0) cpu_icon(c, icon_cx, row_y);
+    else if (index == 1) memory_icon(c, icon_cx, row_y);
+    else disk_icon(c, icon_cx, row_y);
+    label(c, names[index], (int)(x + 22 + 48 + 14), row_y, 20, true, INK);
+
+    char tbuf[16];
+    sensor_temp_text(temp, tbuf, sizeof tbuf);
+    pill(c, x + w - 22 - 34, row_y, 68, 30, tbuf, GREEN_TILE, GREEN_ICON, false, 0, 17, true);
+
+    char pb[16];
+    snprintf(pb, sizeof pb, "%d%%", pct);
+    label(c, pb, (int)(x + 22), (int)(y + 88), 32, true, INK);
+    label_right(c, detail, (int)(x + w - 22), (int)(y + 92), 16, false, SECONDARY);
+
+    const double bar_x = x + 22, bar_y = y + SENSOR_H - 22, bar_w = w - 44, bar_h = 7;
+    color(c, 0xe5ebef);
+    rounded_box(c, bar_x, bar_y, bar_w, bar_h, bar_h / 2);
+    cairo_fill(c);
+    if (pct > 0) {
+        double fw = bar_w * (pct > 100 ? 100 : pct) / 100.0;
+        if (fw < bar_h) fw = bar_h;
+        color(c, accent);
+        rounded_box(c, bar_x, bar_y, fw, bar_h, bar_h / 2);
+        cairo_fill(c);
+    }
+}
+
+static void optimize_icon(cairo_t *c, int x, int y) {
+    icon_begin(c, x, y, 34, GREEN_ICON, 2.1);
+    cairo_move_to(c, ix(4.2), iy(19.8));
+    cairo_line_to(c, ix(13.5), iy(10.5));
+    cairo_stroke(c);
+    cairo_move_to(c, ix(11.4), iy(8.4));
+    cairo_line_to(c, ix(16.2), iy(13.2));
+    cairo_line_to(c, ix(20.0), iy(9.4));
+    cairo_line_to(c, ix(15.2), iy(4.6));
+    cairo_close_path(c);
+    cairo_fill(c);
+    cairo_move_to(c, ix(8.2), iy(5.4));
+    cairo_line_to(c, ix(8.2), iy(8.6));
+    cairo_move_to(c, ix(6.6), iy(7.0));
+    cairo_line_to(c, ix(9.8), iy(7.0));
+    cairo_move_to(c, ix(18.6), iy(17.2));
+    cairo_line_to(c, ix(18.6), iy(20.4));
+    cairo_move_to(c, ix(17.0), iy(18.8));
+    cairo_line_to(c, ix(20.2), iy(18.8));
+    cairo_stroke(c);
+    cairo_restore(c);
+}
+
+static void optimize_button_icon(cairo_t *c, int x, int y, double angle, unsigned rgb) {
+    cairo_save(c);
+    cairo_translate(c, x, y);
+    cairo_rotate(c, angle);
+    cairo_scale(c, 20 / 24.0, 20 / 24.0);
+    color(c, rgb);
+    cairo_move_to(c, 0, -9.5);
+    cairo_line_to(c, 2.7, -2.7);
+    cairo_line_to(c, 9.5, 0);
+    cairo_line_to(c, 2.7, 2.7);
+    cairo_line_to(c, 0, 9.5);
+    cairo_line_to(c, -2.7, 2.7);
+    cairo_line_to(c, -9.5, 0);
+    cairo_line_to(c, -2.7, -2.7);
+    cairo_close_path(c);
+    cairo_fill(c);
+    cairo_restore(c);
+}
+
+static void optimize_card(cairo_t *c, const CarPlaySettings *s) {
+    const int y = OPTIMIZE_Y, h = OPTIMIZE_H, cy = y + h / 2;
+    const bool busy = s->optimize_pending;
+    const bool enabled = s->native && !busy && !searching(s) && !s->confirm_id[0] &&
+                         !s->confirm_service;
+
+    cairo_set_source_rgba(c, .09, .43, .29, .05);
+    rounded_box(c, MARGIN, y + 5, PAGE_W - 2*MARGIN, h, 28);
+    cairo_fill(c);
+    cairo_pattern_t *fill = cairo_pattern_create_linear(MARGIN, 0, PAGE_W - MARGIN, 0);
+    cairo_pattern_add_color_stop_rgb(fill, 0, 238/255., 249/255., 243/255.);
+    cairo_pattern_add_color_stop_rgb(fill, 1, 247/255., 253/255., 250/255.);
+    rounded_box(c, MARGIN, y, PAGE_W - 2*MARGIN, h, 28);
+    cairo_set_source(c, fill);
+    cairo_fill_preserve(c);
+    cairo_pattern_destroy(fill);
+    color(c, 0xcfe9db);
+    cairo_set_line_width(c, 1.2);
+    cairo_stroke(c);
+
+    icon_tile(c, 108, cy, 58, GREEN_TILE);
+    optimize_icon(c, 108, cy);
+
+    const char *title = "优化加速";
+    const char *sub = "清理无用进程、临时日志和缓存垃圾，释放内存";
+    if (busy) sub = "正在清理无用进程、临时日志和缓存垃圾…";
+    else if (s->optimize_error[0]) sub = s->optimize_error;
+    else if (s->optimize_summary[0]) sub = s->optimize_summary;
+    else if (searching(s)) sub = "请先完成当前搜索，再使用优化加速";
+    label(c, title, 156, cy - 15, 27, true, 0x173d2d);
+    label(c, sub, 156, cy + 17, 19, false, 0x5d776a);
+
+    const bool active = enabled || busy;
+    const int bx = OPTIMIZE_BTN_X, bw = OPTIMIZE_BTN_W, bh = OPTIMIZE_BTN_H, br = bh / 2;
+    const double by = cy - bh / 2.0;
+    cairo_set_source_rgba(c, .08, .43, .29, .09);
+    rounded_box(c, bx, by + 4, bw, bh, br);
+    cairo_fill(c);
+    cairo_pattern_t *button_fill = cairo_pattern_create_linear(0, by, 0, by + bh);
+    cairo_pattern_add_color_stop_rgb(button_fill, 0, 1, 1, 1);
+    cairo_pattern_add_color_stop_rgb(button_fill, 1, 249/255., 253/255., 251/255.);
+    rounded_box(c, bx, by, bw, bh, br);
+    cairo_set_source(c, button_fill);
+    cairo_fill_preserve(c);
+    cairo_pattern_destroy(button_fill);
+    color(c, active ? 0xbfe3cf : 0xd5ddd9);
+    cairo_set_line_width(c, 1.5);
+    cairo_stroke(c);
+
+    const char *action = busy ? "优化中…" : s->optimize_done ? "再次优化" : "立即优化";
+    int tw = text_width(c, action, 24, true);
+    int group = 34 + 12 + tw;
+    int left = bx + (bw - group) / 2;
+    disc(c, left + 17, cy, 17, active ? 0xe9f7ef : 0xeef1ef);
+    double angle = busy ? (double)(now_ms() % 1200) / 1200.0 * tau : 0.0;
+    optimize_button_icon(c, left + 17, cy, angle, active ? GREEN_ICON : MUTED);
+    label(c, action, left + 34 + 12, cy - 1, 24, true, active ? GREEN_ICON : MUTED);
+}
+
+static void status_section(cairo_t *c, const CarPlaySettings *s) {
+    label(c, "车机状态", MARGIN, STATE_TITLE_Y, 24, true, SECTION);
+    label_right(c, "实时数据 · 2 秒刷新", PAGE_W - MARGIN, STATE_TITLE_Y, 17, false, SECONDARY);
+    for (int i = 0; i < 3; ++i) sensor_card(c, s, i);
+    optimize_card(c, s);
+}
+
+static void draw_toast(cairo_t *c, const CarPlaySettings *s) {
+    if (!s->toast[0]) return;
+    int tw = text_width(c, s->toast, 20, false);
+    int bw = tw + 64;
+    if (bw > PAGE_W - 2*MARGIN) bw = PAGE_W - 2*MARGIN;
+    const int bh = 56;
+    const double x = (PAGE_W - bw) / 2.0, y = PAGE_H - 92.0;
+    cairo_set_source_rgba(c, .10, .12, .14, .88);
+    rounded_box(c, x, y, bw, bh, 28);
+    cairo_fill(c);
+    cairo_save(c);
+    cairo_rectangle(c, x + 20, y, bw - 40, bh);
+    cairo_clip(c);
+    label(c, s->toast, (int)(x + 32), (int)(y + bh / 2) - 1, 20, false, 0xffffff);
+    cairo_restore(c);
 }
 
 static void phone(cairo_t *c, int x, int y, double scale) {
@@ -1605,7 +2376,7 @@ static void draw_theater(cairo_t *c, const CarPlaySettings *s, int y) {
     cairo_close_path(c);
     cairo_fill(c);
     cairo_restore(c);
-    label(c, "行驶中观看剧场", 150, y, 25, true, INK);
+    label(c, "行车观看剧场", 150, y, 25, true, INK);
     draw_confirmed_switch(c, y, &s->theater);
 }
 
@@ -1632,7 +2403,7 @@ static void draw_megaphone(cairo_t *c, const CarPlaySettings *s, int y) {
     cairo_arc(c, 3.57, 0, 4.2, -0.73, 0.73);
     cairo_stroke(c);
     cairo_restore(c);
-    label(c, "行驶中个性喇叭", 150, y, 25, true, INK);
+    label(c, "行车个性喇叭", 150, y, 25, true, INK);
     draw_confirmed_switch(c, y, &s->megaphone);
 }
 
@@ -1824,6 +2595,71 @@ static void draw_restore_delay(cairo_t *c, const CarPlaySettings *s, int y) {
     carplay_label(c, seconds, DELAY_X, y - 1, 26, true);
 }
 
+static void draw_qt_patch(cairo_t *c, const CarPlaySettings *s, int y) {
+    begin_advanced_icon(c, y, false);
+    cairo_arc(c, 0, 0, 9, tau/2, 5.442);
+    cairo_line_to(c, ix(21), iy(8));
+    cairo_stroke(c);
+    cairo_move_to(c, ix(21), iy(3));
+    cairo_line_to(c, ix(21), iy(8));
+    cairo_line_to(c, ix(16), iy(8));
+    cairo_stroke(c);
+    cairo_arc(c, 0, 0, 9, 0, 2.30);
+    cairo_line_to(c, ix(3), iy(16));
+    cairo_stroke(c);
+    cairo_move_to(c, ix(3), iy(21));
+    cairo_line_to(c, ix(3), iy(16));
+    cairo_line_to(c, ix(8), iy(16));
+    cairo_stroke(c);
+    cairo_restore(c);
+    label(c, "QtCar 防重启补丁", 150, y - 12, 25, true, INK);
+    label(c, "模块上电不再重启，可手动重启刷新配置", 150, y + 14, 18, false, SECONDARY);
+
+    if (s->qt_patch.state < 0) {
+        label_right(c, "不可用", SWITCH_X - 64, y, 18, false, MUTED);
+        return;
+    }
+
+    const int bx = QT_RESTART_X, bw = QT_RESTART_W, bh = QT_RESTART_H, br = bh / 2;
+    const double by = y - bh / 2.;
+    const bool armed = s->qt_restart_armed;
+    cairo_set_source_rgba(c, .08, .43, .29, armed ? .16 : .09);
+    rounded_box(c, bx, by + 4, bw, bh, br);
+    cairo_fill(c);
+    if (armed) {
+        color(c, 0x15a35e);
+        rounded_box(c, bx, by, bw, bh, br);
+        cairo_fill_preserve(c);
+        color(c, 0x0f7d46);
+        cairo_set_line_width(c, 1.5);
+        cairo_stroke(c);
+    } else {
+        cairo_pattern_t *fill = cairo_pattern_create_linear(0, by, 0, by + bh);
+        cairo_pattern_add_color_stop_rgb(fill, 0, 1, 1, 1);
+        cairo_pattern_add_color_stop_rgb(fill, 1, 249/255., 253/255., 251/255.);
+        rounded_box(c, bx, by, bw, bh, br);
+        cairo_set_source(c, fill);
+        cairo_fill_preserve(c);
+        cairo_pattern_destroy(fill);
+        color(c, 0xbfe3cf);
+        cairo_set_line_width(c, 1.5);
+        cairo_stroke(c);
+    }
+    const char *action = armed ? "再点一次确认" : "重启 QtCar";
+    int tw = text_width(c, action, 20, true);
+    int group = 30 + 9 + tw;
+    int left = bx + (bw - group) / 2;
+    disc(c, left + 15, y, 15, armed ? SURFACE : 0xe3f5eb);
+    repair_refresh_size(c, left + 15, y, 18);
+    label(c, action, left + 30 + 9, y - 1, 20, true, armed ? SURFACE : GREEN_ICON);
+
+    if (s->qt_patch.wait_until)
+        label_right(c, "切换中", QT_RESTART_X - 14, y, 18, false, SECONDARY);
+    else if (s->qt_patch.error)
+        label_right(c, s->qt_patch.error, QT_RESTART_X - 14, y, 17, false, FAILED);
+    draw_switch(c, y, s->qt_patch.state > 0);
+}
+
 static void draw_service_mode(cairo_t *c, const CarPlaySettings *s, int y) {
     icon_tile(c, 108, y, 52, GREEN_TILE);
     icon_begin(c, 108, y, 36, GREEN_ICON, 2.4);
@@ -1842,7 +2678,8 @@ static void draw_service_mode(cairo_t *c, const CarPlaySettings *s, int y) {
     cairo_stroke(c);
     cairo_restore(c);
 
-    const bool notice = s->service_notice && s->service_notice[0];
+    const bool armed = s->service_armed && !s->service_pending;
+    const bool notice = !armed && s->service_notice && s->service_notice[0];
     label(c, "维修模式", 150, notice ? y - 12 : y, 25, true, INK);
     if (notice) {
         unsigned rgb = s->service_pending ? SECONDARY :
@@ -1851,22 +2688,63 @@ static void draw_service_mode(cairo_t *c, const CarPlaySettings *s, int y) {
     }
 
     const bool disabled = s->service_pending;
-    color(c, disabled ? 0xf1f3f4 : 0xe8f7ee);
-    rounded_box(c, SERVICE_BTN_X - SERVICE_BTN_W/2.,
-                y - SERVICE_BTN_H/2., SERVICE_BTN_W, SERVICE_BTN_H,
-                SERVICE_BTN_H/2.);
-    cairo_fill(c);
-    const unsigned fg = disabled ? MUTED : GREEN_ICON;
-    const char *text = disabled ? "进入中" : "进入";
+    const double bx = SERVICE_BTN_X - SERVICE_BTN_W / 2.0;
+    const double by = y - SERVICE_BTN_H / 2.0;
+    const double br = SERVICE_BTN_H / 2.0;
+    if (armed) {
+        cairo_set_source_rgba(c, .08, .43, .29, .16);
+        rounded_box(c, bx, by + 3, SERVICE_BTN_W, SERVICE_BTN_H, br);
+        cairo_fill(c);
+        cairo_pattern_t *fill = cairo_pattern_create_linear(0, by, 0, by + SERVICE_BTN_H);
+        cairo_pattern_add_color_stop_rgb(fill, 0, 29/255., 172/255., 103/255.);
+        cairo_pattern_add_color_stop_rgb(fill, 1, 18/255., 136/255., 80/255.);
+        rounded_box(c, bx, by, SERVICE_BTN_W, SERVICE_BTN_H, br);
+        cairo_set_source(c, fill);
+        cairo_fill_preserve(c);
+        cairo_pattern_destroy(fill);
+        color(c, 0x0d6b3c);
+        cairo_set_line_width(c, 1.3);
+        cairo_stroke(c);
+    } else if (disabled) {
+        color(c, 0xf1f3f4);
+        rounded_box(c, bx, by, SERVICE_BTN_W, SERVICE_BTN_H, br);
+        cairo_fill_preserve(c);
+        color(c, 0xe2e7ea);
+        cairo_set_line_width(c, 1.2);
+        cairo_stroke(c);
+    } else {
+        cairo_set_source_rgba(c, .08, .43, .29, .09);
+        rounded_box(c, bx, by + 3, SERVICE_BTN_W, SERVICE_BTN_H, br);
+        cairo_fill(c);
+        cairo_pattern_t *fill = cairo_pattern_create_linear(0, by, 0, by + SERVICE_BTN_H);
+        cairo_pattern_add_color_stop_rgb(fill, 0, 1, 1, 1);
+        cairo_pattern_add_color_stop_rgb(fill, 0.55, 247/255., 253/255., 250/255.);
+        cairo_pattern_add_color_stop_rgb(fill, 1, 232/255., 247/255., 238/255.);
+        rounded_box(c, bx, by, SERVICE_BTN_W, SERVICE_BTN_H, br);
+        cairo_set_source(c, fill);
+        cairo_fill_preserve(c);
+        cairo_pattern_destroy(fill);
+        color(c, 0xbfe3cf);
+        cairo_set_line_width(c, 1.5);
+        cairo_stroke(c);
+    }
+    const unsigned fg = armed ? SURFACE : disabled ? MUTED : GREEN_ICON;
+    const char *text = armed ? "确认进入" : disabled ? "进入中" : "进入";
     int tw = text_width(c, text, 23, true);
-    int left = SERVICE_BTN_X - (tw + 6 + 18)/2;
-    label(c, text, left, y - 1, 23, true, fg);
-    icon_begin(c, left + tw + 6 + 9, y, 18, fg, 2.8);
-    cairo_move_to(c, ix(9), iy(5));
-    cairo_line_to(c, ix(16), iy(12));
-    cairo_line_to(c, ix(9), iy(19));
-    cairo_stroke(c);
-    cairo_restore(c);
+    if (armed) {
+        label(c, text, SERVICE_BTN_X - tw / 2, y - 1, 23, true, fg);
+    } else {
+        int group = 26 + 7 + tw;
+        int left = (int)(bx + (SERVICE_BTN_W - group) / 2.0);
+        disc(c, left + 13, y, 13, disabled ? 0xeef1ef : 0xe3f5eb);
+        icon_begin(c, left + 13, y, 16, fg, 2.7);
+        cairo_move_to(c, ix(9), iy(5));
+        cairo_line_to(c, ix(16), iy(12));
+        cairo_line_to(c, ix(9), iy(19));
+        cairo_stroke(c);
+        cairo_restore(c);
+        label(c, text, left + 26 + 7, y - 1, 23, true, fg);
+    }
 }
 
 static void advanced_settings(cairo_t *c, const CarPlaySettings *s) {
@@ -1899,6 +2777,9 @@ static void advanced_settings(cairo_t *c, const CarPlaySettings *s) {
     row += ADVANCED_ROW_H;
     divider(c, row);
     draw_restore_delay(c, s, row + ADVANCED_ROW_H/2);
+    row += ADVANCED_ROW_H;
+    divider(c, row);
+    draw_qt_patch(c, s, row + ADVANCED_ROW_H/2);
     row += ADVANCED_ROW_H;
     divider(c, row);
     draw_service_mode(c, s, row + ADVANCED_ROW_H/2);
@@ -1987,7 +2868,152 @@ static void devices(cairo_t *c, const CarPlaySettings *s) {
     }
 }
 
-void settings_draw(cairo_t *c, const CarPlaySettings *s, int w, int h) {
+static void settings_body(cairo_t *c, const CarPlaySettings *s) {
+    status_section(c, s);
+    label(c, "无线连接", MARGIN, WIRE_TITLE_Y, 24, true, SECTION);
+    if (s->mfi_missing)
+        label_right(c, "缺少 MFi 认证", PAGE_W - MARGIN, WIRE_TITLE_Y, 18, false, FAILED);
+    else {
+        char count[32];
+        int on = (s->bluetooth.on ? 1 : 0) + (s->hotspot.on ? 1 : 0);
+        snprintf(count, sizeof count, "%d 项已开启", on);
+        label_right(c, count, PAGE_W - MARGIN, WIRE_TITLE_Y, 17, false, on ? 0x189652 : MUTED);
+    }
+    card_box(c, MARGIN, WIRE_TOP, PAGE_W - 2*MARGIN, 2*ROW_H, 26);
+    divider_at(c, 160, PAGE_W - 84, WIRE_TOP + ROW_H);
+    wireless_row(c, true, s);
+    wireless_row(c, false, s);
+
+    repair_card(c, s);
+    devices(c, s);
+    if (!searching(s)) advanced_settings(c, s);
+}
+
+void settings_discard_cache(CarPlaySettings *s) {
+    if (s->body_cache) {
+        cairo_surface_destroy(s->body_cache);
+        s->body_cache = NULL;
+    }
+    s->body_cache_w = s->body_cache_h = s->body_cache_bottom = 0;
+    s->body_cache_scale = 0;
+}
+
+static void settings_build_cache(CarPlaySettings *s, double scale, int bottom) {
+    settings_discard_cache(s);
+    int cw = (int)(PAGE_W * scale + 0.999999);
+    int ch = (int)(bottom * scale + 0.999999);
+    if (cw <= 0 || ch <= 0) return;
+    cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, cw, ch);
+    if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS) {
+        cairo_surface_destroy(surface);
+        return;
+    }
+    cairo_t *cc = cairo_create(surface);
+    if (cairo_status(cc) != CAIRO_STATUS_SUCCESS) {
+        cairo_destroy(cc);
+        cairo_surface_destroy(surface);
+        return;
+    }
+    cairo_set_line_cap(cc, CAIRO_LINE_CAP_ROUND);
+    cairo_set_line_join(cc, CAIRO_LINE_JOIN_ROUND);
+    cairo_scale(cc, scale, scale);
+    settings_body(cc, s);
+    cairo_destroy(cc);
+    s->body_cache = surface;
+    s->body_cache_w = cw;
+    s->body_cache_h = ch;
+    s->body_cache_bottom = bottom;
+    s->body_cache_scale = scale;
+}
+
+void settings_page_metrics(int w, int h, double *scale_out, double *x_out,
+                           double *y_out, double *body_out) {
+    double scale = page_scale(w, h);
+    if (scale_out) *scale_out = scale;
+    if (x_out) *x_out = (w - PAGE_W*scale)/2.0;
+    if (y_out) *y_out = (h - PAGE_H*scale)/2.0;
+    if (body_out) *body_out = (h/scale + PAGE_H)/2.0 - HEADER_H;
+}
+
+int settings_page_width(void) { return PAGE_W; }
+int settings_body_extent(const CarPlaySettings *s) { return body_bottom(s); }
+int settings_body_clip_top(int w, int h) {
+    double scale = page_scale(w, h);
+    double ty = (h - PAGE_H*scale)/2.0;
+    return (int)(ty + HEADER_H*scale + 0.5);
+}
+
+static void settings_header(cairo_t *c, const CarPlaySettings *s) {
+    cairo_set_source_rgba(c, .07, .13, .18, .06);
+    cairo_arc(c, BACK_X, BACK_Y + 3, 32, 0, tau);
+    cairo_fill(c);
+    disc(c, BACK_X, BACK_Y, 32, SURFACE);
+    arrow(c, BACK_X + 1, BACK_Y, -13, true);
+    label(c, "CarPlay 设置", 136, BACK_Y - 1, 37, true, INK);
+
+    bool ready = s->bluetooth.on && s->hotspot.on && !s->bluetooth.unknown &&
+                 !s->hotspot.unknown && s->radios.hci != HCI_MISSING &&
+                 s->radios.wifi != WIFI_MISSING;
+    pill(c, 1068, BACK_Y, 112, 34, ready ? "连接正常" : "连接异常",
+         ready ? 0xe7f7ee : 0xfdeeee, ready ? 0x148249 : FAILED,
+         true, ready ? 0x1aa85c : FAILED, 17, false);
+}
+
+void settings_draw_backdrop(cairo_t *c, const CarPlaySettings *s, int w, int h) {
+    cairo_set_line_cap(c, CAIRO_LINE_CAP_ROUND);
+    cairo_set_line_join(c, CAIRO_LINE_JOIN_ROUND);
+    if (!s->open) return;
+    cairo_pattern_t *bg = cairo_pattern_create_linear(0, 0, 0, PAGE_H);
+    cairo_pattern_add_color_stop_rgb(bg, 0, 250/255., 251/255., 252/255.);
+    cairo_pattern_add_color_stop_rgb(bg, 1, 239/255., 242/255., 245/255.);
+    cairo_set_source(c, bg);
+    cairo_paint(c);
+    cairo_pattern_destroy(bg);
+
+    double scale = page_scale(w, h);
+    cairo_translate(c, (w - PAGE_W*scale)/2, (h - PAGE_H*scale)/2);
+    cairo_scale(c, scale, scale);
+    settings_header(c, s);
+}
+
+void settings_draw_body_scaled(cairo_t *c, const CarPlaySettings *s, double scale) {
+    cairo_set_line_cap(c, CAIRO_LINE_CAP_ROUND);
+    cairo_set_line_join(c, CAIRO_LINE_JOIN_ROUND);
+    cairo_scale(c, scale, scale);
+    settings_body(c, s);
+}
+
+static void settings_overlay_logical(cairo_t *c, const CarPlaySettings *s,
+                                     int w, int h, double scale, double body) {
+    int limit = scroll_limit(s, w, h);
+    if (limit) {
+        double track = body - 32;
+        double thumb = track * body / (body + limit / scale);
+        double top = HEADER_H + 16 + (track - thumb) * s->scroll_y / limit;
+        color(c, 0xc7c9cd);
+        rounded_box(c, PAGE_W - MARGIN/2, top, 6, thumb, 3);
+        cairo_fill(c);
+    }
+    draw_toast(c, s);
+    const PairedDevice *d = confirmation(s);
+    if (s->confirm_service) confirm_service_mode(c);
+    else if (d) confirm_forget(c, d);
+}
+
+void settings_draw_overlay(cairo_t *c, const CarPlaySettings *s, int w, int h) {
+    if (!s->open) return;
+    cairo_set_line_cap(c, CAIRO_LINE_CAP_ROUND);
+    cairo_set_line_join(c, CAIRO_LINE_JOIN_ROUND);
+    double scale = page_scale(w, h);
+    cairo_save(c);
+    cairo_translate(c, (w - PAGE_W*scale)/2, (h - PAGE_H*scale)/2);
+    cairo_scale(c, scale, scale);
+    double body = (h/scale + PAGE_H)/2 - HEADER_H;
+    settings_overlay_logical(c, s, w, h, scale, body);
+    cairo_restore(c);
+}
+
+void settings_draw(cairo_t *c, CarPlaySettings *s, int w, int h) {
     cairo_set_line_cap(c, CAIRO_LINE_CAP_ROUND);
     cairo_set_line_join(c, CAIRO_LINE_JOIN_ROUND);
     if (!s->open) {
@@ -2021,56 +3047,29 @@ void settings_draw(cairo_t *c, const CarPlaySettings *s, int w, int h) {
     double scale = page_scale(w, h);
     cairo_translate(c, (w - PAGE_W*scale)/2, (h - PAGE_H*scale)/2);
     cairo_scale(c, scale, scale);
-
-    cairo_set_source_rgba(c, .07, .13, .18, .06);
-    cairo_arc(c, BACK_X, BACK_Y + 3, 32, 0, tau);
-    cairo_fill(c);
-    disc(c, BACK_X, BACK_Y, 32, SURFACE);
-    arrow(c, BACK_X + 1, BACK_Y, -13, true);
-    label(c, "CarPlay 设置", 136, BACK_Y - 1, 37, true, INK);
-
-    bool ready = s->bluetooth.on && s->hotspot.on && !s->bluetooth.unknown &&
-                 !s->hotspot.unknown && s->radios.hci != HCI_MISSING &&
-                 s->radios.wifi != WIFI_MISSING;
-    pill(c, 1068, BACK_Y, 112, 34, ready ? "连接正常" : "连接异常",
-         ready ? 0xe7f7ee : 0xfdeeee, ready ? 0x148249 : FAILED,
-         true, ready ? 0x1aa85c : FAILED, 17, false);
+    settings_header(c, s);
 
     double body = (h / scale + PAGE_H) / 2 - HEADER_H;
+    const int bottom = body_bottom(s);
+    if (!s->body_cache || s->body_cache_bottom != bottom || s->body_cache_scale != scale)
+        settings_build_cache(s, scale, bottom);
     cairo_save(c);
     cairo_rectangle(c, 0, HEADER_H, PAGE_W, body);
     cairo_clip(c);
     cairo_translate(c, 0, -s->scroll_y / scale);
-
-    label(c, "无线连接", MARGIN, 113, 24, true, SECTION);
-    if (s->mfi_missing)
-        label_right(c, "缺少 MFi 认证", PAGE_W - MARGIN, 113, 18, false, FAILED);
-    else {
-        char count[32];
-        int on = (s->bluetooth.on ? 1 : 0) + (s->hotspot.on ? 1 : 0);
-        snprintf(count, sizeof count, "%d 项已开启", on);
-        label_right(c, count, PAGE_W - MARGIN, 113, 17, false, on ? 0x189652 : MUTED);
+    if (s->body_cache) {
+        // The body is cached at output pixel scale; draw it 1:1 while the
+        // surrounding transform maps logical page coordinates to pixels.
+        cairo_save(c);
+        cairo_scale(c, 1.0 / scale, 1.0 / scale);
+        cairo_set_source_surface(c, s->body_cache, 0, 0);
+        cairo_pattern_set_filter(cairo_get_source(c), CAIRO_FILTER_NEAREST);
+        cairo_paint(c);
+        cairo_restore(c);
+    } else {
+        settings_body(c, s);
     }
-    card_box(c, MARGIN, WIRE_TOP, PAGE_W - 2*MARGIN, 2*ROW_H, 26);
-    divider_at(c, 160, PAGE_W - 84, WIRE_TOP + ROW_H);
-    wireless_row(c, true, s);
-    wireless_row(c, false, s);
-
-    repair_card(c, s);
-    devices(c, s);
-    if (!searching(s)) advanced_settings(c, s);
     cairo_restore(c);
 
-    int limit = scroll_limit(s, w, h);
-    if (limit) {
-        double track = body - 32;
-        double thumb = track * body / (body + limit / scale);
-        double top = HEADER_H + 16 + (track - thumb) * s->scroll_y / limit;
-        color(c, 0xc7c9cd);
-        rounded_box(c, PAGE_W - MARGIN/2, top, 6, thumb, 3);
-        cairo_fill(c);
-    }
-    const PairedDevice *d = confirmation(s);
-    if (s->confirm_service) confirm_service_mode(c);
-    else if (d) confirm_forget(c, d);
+    settings_overlay_logical(c, s, w, h, scale, body);
 }

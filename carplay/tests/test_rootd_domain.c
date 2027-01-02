@@ -49,10 +49,19 @@ static void put(const char *path, const char *text) {
 }
 
 static void check_text(const char *path, const char *expected) {
-    char buf[1024] = {0};
+    char buf[4096] = {0};
     FILE *f = fopen(path, "r");
-    assert(f && fread(buf, 1, sizeof buf, f) == strlen(expected) && !fclose(f));
-    assert(!strcmp(buf, expected));
+    size_t want = strlen(expected);
+    size_t got = f ? fread(buf, 1, sizeof buf, f) : 0;
+    if (f) fclose(f);
+    if (got != want || strcmp(buf, expected)) {
+        size_t i = 0;
+        while (i < got && i < want && buf[i] == expected[i]) ++i;
+        fprintf(stderr, "text mismatch at %zu (got %zu want %zu)\n", i, got, want);
+        fprintf(stderr, "got:    %.80s\nwant:   %.80s\n", buf + (i > 30 ? i - 30 : 0),
+                expected + (i > 30 ? i - 30 : 0));
+        abort();
+    }
 }
 
 int main(void) {
@@ -71,13 +80,13 @@ int main(void) {
     assert(rootd_domain_status() == 1 && mounts == 1 && !unmounts);
     check_text("saved", original);
     check_text("hosts",
-        "# AllPlay va-block\n"
+        "# CarPlay va-block\n"
         "127.0.0.1 localhost\n"
         "192.168.90.102 gw\n"
         "192.0.2.1 other              keep # va.car.cn\r\n"
         "2001:db8::1\t           \talias\n"
         "127.0.0.1 sub.va.car.cn ava.car.cn va.car.cn.example\n"
-        "0.0.0.0 va.car.cn va.car.cn.\n:: va.car.cn va.car.cn.\n");
+        "0.0.0.0 va.car.cn va.car.cn.\n"        "0.0.0.0 va.carmotors.com va.carmotors.com.\n"        "0.0.0.0 firmware.vn.carmotors.com firmware.vn.carmotors.com.\n"        "0.0.0.0 firmware-ota.vn.carmotors.com firmware-ota.vn.carmotors.com.\n"        "0.0.0.0 firmware-bundles.vn.carmotors.com firmware-bundles.vn.carmotors.com.\n"        "0.0.0.0 firmware-media.vn.carmotors.com firmware-media.vn.carmotors.com.\n"        "0.0.0.0 firmware-media-adapter.vn.carmotors.com firmware-media-adapter.vn.carmotors.com.\n"        "0.0.0.0 resfirmware.vn.carmotors.com resfirmware.vn.carmotors.com.\n"        "0.0.0.0 firmware.carmotors.com firmware.carmotors.com.\n"        "0.0.0.0 firmware-ota.carmotors.com firmware-ota.carmotors.com.\n"        "0.0.0.0 firmware-bundles.carmotors.com firmware-bundles.carmotors.com.\n"        "0.0.0.0 firmware-media.carmotors.com firmware-media.carmotors.com.\n"        "0.0.0.0 firmware-media-adapter.carmotors.com firmware-media-adapter.carmotors.com.\n"        "0.0.0.0 resfirmware.carmotors.com resfirmware.carmotors.com.\n"        "0.0.0.0 github-fw.car.com github-fw.car.com.\n"        ":: va.car.cn va.car.cn.\n"        ":: va.carmotors.com va.carmotors.com.\n"        ":: firmware.vn.carmotors.com firmware.vn.carmotors.com.\n"        ":: firmware-ota.vn.carmotors.com firmware-ota.vn.carmotors.com.\n"        ":: firmware-bundles.vn.carmotors.com firmware-bundles.vn.carmotors.com.\n"        ":: firmware-media.vn.carmotors.com firmware-media.vn.carmotors.com.\n"        ":: firmware-media-adapter.vn.carmotors.com firmware-media-adapter.vn.carmotors.com.\n"        ":: resfirmware.vn.carmotors.com resfirmware.vn.carmotors.com.\n"        ":: firmware.carmotors.com firmware.carmotors.com.\n"        ":: firmware-ota.carmotors.com firmware-ota.carmotors.com.\n"        ":: firmware-bundles.carmotors.com firmware-bundles.carmotors.com.\n"        ":: firmware-media.carmotors.com firmware-media.carmotors.com.\n"        ":: firmware-media-adapter.carmotors.com firmware-media-adapter.carmotors.com.\n"        ":: resfirmware.carmotors.com resfirmware.carmotors.com.\n"        ":: github-fw.car.com github-fw.car.com.\n");
     fail_unmount = true;
     assert(!rootd_domain_set(false) && rootd_domain_status() == 1);
     fail_unmount = false;
@@ -95,7 +104,7 @@ int main(void) {
 
     // A restart with only the staged copy must not leave the switch wedged.
     // Never remove it if mount information is unavailable or inconclusive.
-    put(OVERLAY, "# AllPlay va-block\nleftover\n");
+    put(OVERLAY, "# CarPlay va-block\nleftover\n");
     assert(!rootd_domain_set(false));
     put("mountinfo", "1 0 0:1 / / ro - squashfs root ro\n2 1 0:2 /other hosts rw - tmpfs /run rw\n");
     assert(!rootd_domain_set(false) && !access(OVERLAY, F_OK));

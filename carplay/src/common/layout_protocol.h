@@ -12,6 +12,7 @@ enum {
     ALLPLAY_RESTORE_MAX_SECONDS = 10,
     ALLPLAY_RESTORE_DEFAULT_SECONDS = 5
 };
+#define ALLPLAY_RESTORE_SETTINGS_FILE "/home/car/allplay/carplay_restore"
 // The offscreen viewer owns this selection. Only that window receives the
 // format-32 ClientMessages [phase | slot bit, local x, local y, width, height].
 #define ALLPLAY_TOUCH_ATOM "_ALLPLAY_TOUCH_V1"

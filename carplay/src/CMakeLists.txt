@@ -19,7 +19,7 @@ target_compile_definitions(carplay-view PRIVATE DEVICES_VIEW_ONLY ALLPLAY_PRESEN
     ALLPLAY_VERSION="${PROJECT_VERSION}")
 target_link_libraries(carplay-view PRIVATE adapter_address PkgConfig::XRENDER PkgConfig::XCB PkgConfig::CAIRO)
 
-set(programs allplay-rootd allplay-usb carplay-allplay carplay-supervisor carplay-view)
+set(programs allplay-rootd allplay-ota-guard allplay-usb carplay-allplay carplay-supervisor carplay-view)
 foreach(program IN LISTS programs)
     target_compile_options(${program} PRIVATE -Wall -Wextra)
 endforeach()

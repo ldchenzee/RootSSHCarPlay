@@ -28,6 +28,7 @@
 #include "rootd_wifi.h"
 #include "rootd_firewall.h"
 #include "rootd_sim_share.h"
+#include "rootd_prefs.h"
 #include "hotspot_info.h"
 #include "rootd_control.h"
 #include "rootd_discovery.h"
@@ -39,6 +40,8 @@
 #include "rootd_megaphone.h"
 #include "rootd_seat.h"
 #include "rootd_service_mode.h"
+#include "rootd_optimize.h"
+#include "rootd_qt_patch.h"
 #include "rootd_phones.h"
 #include <sys/eventfd.h>
 #include <dbus/dbus.h>
@@ -86,6 +89,9 @@
 #ifndef ALLPLAY_BT_ADAPTER_FILE
 #define ALLPLAY_BT_ADAPTER_FILE "/home/car/allplay/carplay_bt_adapter"
 #endif
+#ifndef ALLPLAY_SWITCH_PREFS_FILE
+#define ALLPLAY_SWITCH_PREFS_FILE "/home/car/allplay/carplay_switches"
+#endif
 #define ALLPLAY_UI "/usr/car/UI/apps"
 #define ALLPLAY_UI_APP "/usr/car/UI/apps/AllPlayView"
 #define ALLPLAY_SCHED_SO "/usr/car/UI/apps/AllPlayView/allplay_sched4.so"
@@ -119,10 +125,13 @@ static enum { BT_OFF, BT_STARTING, BT_PREPARED, BT_ADVERTISING } bt_state;
 static long long last_bt_tick;
 static long long next_iap2_refresh;
 static long long next_switch_check;
+static long long next_ota_guard_check;
 static int actual_bt = -1, actual_hotspot = -1;
 static int theater_state = -1;
 static int megaphone_state = -1;
 static int seat_state = -1;
+// Desired switch states saved across rootd and QtCar restarts.
+static RootdPrefs switch_prefs = {-1, -1, -1, -1};
 static pid_t bt_deep_pid;
 static long long bt_deep_deadline;
 static long long bt_deep_cooldown_until;
@@ -140,6 +149,7 @@ static bool tick_advanced_switches(void) {
     if (rootd_megaphone_tick(&megaphone_state)) changed = true;
     if (rootd_seat_tick(&seat_state)) changed = true;
     rootd_service_mode_tick();
+    rootd_optimize_tick();
     return changed;
 }
 
@@ -194,6 +204,21 @@ static void load_bt_adapter_pref(void) {
     fclose(f);
 }
 
+static const char *switch_prefs_path(void) {
+    const char *path = getenv("ALLPLAY_SWITCH_PREFS_FILE");
+    return path && *path ? path : ALLPLAY_SWITCH_PREFS_FILE;
+}
+
+static void save_switch_prefs(void) {
+    if (!rootd_prefs_save(switch_prefs_path(), &switch_prefs))
+        logmsg("cannot save switch preferences %s: %s", switch_prefs_path(), strerror(errno));
+}
+
+static bool saved_va_block_on(void) {
+    RootdPrefs saved;
+    return rootd_prefs_load(switch_prefs_path(), &saved) && saved.va_block == 1;
+}
+
 static void save_bt_adapter_pref(AdapterSeat seat) {
     const char *path = bt_adapter_path();
     char tmp[PATH_MAX];
@@ -215,6 +240,7 @@ static void qtcar_tick(void);
 static void bt_tick(void);
 static const char *root_base(void);
 static void base_path(char *out, size_t cap, const char *rel);
+static void ensure_ota_guard(void);
 static void refresh_iap2_config(void);
 static int sap_enabled(void);
 static unsigned pending_switches(void);
@@ -985,6 +1011,10 @@ static bool wait_sap(int wanted, int ms) {
     for (int elapsed = 0; elapsed < ms; elapsed += 500) {
         if (!running || (rootd_control_pending() & 2u)) return false;
         usleep(500000);
+        if (now_ms() >= next_ota_guard_check) {
+            ensure_ota_guard();
+            next_ota_guard_check = now_ms() + 5000;
+        }
         qtcar_tick();
         if (tick_advanced_switches())
             publish_switches(actual_bt, pending_switches());
@@ -1196,6 +1226,70 @@ static const char *root_base(void) {
 
 static void base_path(char *out, size_t cap, const char *rel) {
     snprintf(out, cap, "%s/%s", root_base(), rel);
+}
+
+static pid_t ota_guard_child = -1;
+
+static bool ota_guard_pid_alive(void) {
+    const char *runtime = getenv("ALLPLAY_OTA_GUARD_RUNTIME_DIR");
+    char path[PATH_MAX], proc[64], comm[32] = {0};
+    snprintf(path, sizeof path, "%s/allplay-ota-guard.pid",
+             runtime && *runtime ? runtime : "/run");
+    FILE *f = fopen(path, "re");
+    if (!f) return false;
+    long pid = 0;
+    char line[64] = {0};
+    bool parsed = fgets(line, sizeof line, f) && sscanf(line, "%ld", &pid) == 1;
+    fclose(f);
+    if (!parsed || pid <= 1) return false;
+    snprintf(proc, sizeof proc, "/proc/%ld/comm", pid);
+    f = fopen(proc, "re");
+    if (!f) return false;
+    if (fgets(comm, sizeof comm, f) == NULL) comm[0] = 0;
+    fclose(f);
+    if (strncmp(comm, "allplay-ota-gua", 15)) return false;
+    return kill((pid_t)pid, 0) == 0;
+}
+
+// The guard is a detached sibling binary. rootd only makes sure one instance
+// exists; the guard reads the persistent switch file itself and keeps working
+// while rootd/QtCar restarts.
+static void ensure_ota_guard(void) {
+    if (ota_guard_child > 0) {
+        int status;
+        if (waitpid(ota_guard_child, &status, WNOHANG) == ota_guard_child)
+            ota_guard_child = -1;
+    }
+    if (ota_guard_pid_alive()) return;
+    char path[PATH_MAX];
+    base_path(path, sizeof path, "bin/allplay-ota-guard");
+    static char warned[PATH_MAX];
+    if (access(path, X_OK) != 0) {
+        if (strcmp(warned, path)) {
+            logmsg("OTA guard missing: %s", path);
+            snprintf(warned, sizeof warned, "%s", path);
+        }
+        return;
+    }
+    posix_spawn_file_actions_t fa;
+    posix_spawnattr_t attr;
+    posix_spawn_file_actions_init(&fa);
+    posix_spawn_file_actions_addopen(&fa, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+    posix_spawn_file_actions_addopen(&fa, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
+    posix_spawn_file_actions_addopen(&fa, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
+    posix_spawnattr_init(&attr);
+    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSID);
+    char *argv[] = {path, NULL};
+    pid_t pid;
+    int err = posix_spawn(&pid, path, &fa, &attr, argv, environ);
+    posix_spawnattr_destroy(&attr);
+    posix_spawn_file_actions_destroy(&fa);
+    if (err) {
+        logmsg("cannot start OTA guard %s: %s", path, strerror(err));
+        return;
+    }
+    ota_guard_child = pid;
+    logmsg("OTA guard started pid=%ld", (long)pid);
 }
 
 static bool copy_file_atomic_mode(const char *src, const char *dst, mode_t mode) {
@@ -1570,6 +1664,9 @@ static void apply_switches(void) {
     int share = rootd_control_take_sim_share();
     if (share >= 0) {
         share_requested = share != 0;
+        switch_prefs.sim_share = share_requested ? 1 : 0;
+        save_switch_prefs();
+        logmsg("sim-share %s requested (saved)", share_requested ? "on" : "off");
         if (!share_requested) {
             sync_sharing(NULL);
             publish_switches(actual_bt, pending_switches());
@@ -1581,9 +1678,13 @@ static void apply_switches(void) {
     if (block >= 0) {
         if (!rootd_domain_set(block != 0))
             logmsg("va-block %s failed: %s", block ? "on" : "off", strerror(errno));
-        else
-            logmsg("va-block %s", block ? "on" : "off");
+        else {
+            switch_prefs.va_block = block != 0 ? 1 : 0;
+            save_switch_prefs();
+            logmsg("va-block %s (saved)", block ? "on" : "off");
+        }
         publish_switches(actual_bt, pending_switches());
+        ensure_ota_guard();
     }
     int theater = rootd_control_take_theater();
     if (theater >= 0) {
@@ -1617,11 +1718,33 @@ static void apply_switches(void) {
         else
             logmsg("service-mode enter rejected");
     }
+    int optimize = rootd_control_take_optimize();
+    if (optimize > 0) {
+        if (rootd_optimize_start())
+            logmsg("optimize requested");
+        else
+            logmsg("optimize request rejected");
+    }
+    int qt_patch = rootd_control_take_qt_patch();
+    if (qt_patch >= 0) {
+        if (!rootd_qt_patch_set(qt_patch != 0))
+            logmsg("qt-patch %s request failed", qt_patch ? "on" : "off");
+    }
+    int qt_restart = rootd_control_take_qt_restart();
+    if (qt_restart > 0) {
+        if (rootd_qt_patch_restart())
+            logmsg("qtcar restart requested");
+        else
+            logmsg("qtcar restart request failed");
+    }
     int adapter_choice = rootd_control_take_adapter();
     if (adapter_choice >= 0) apply_adapter_pref((AdapterSeat)adapter_choice);
     int bt = rootd_control_take(true);
     if (bt >= 0) {
         bool on = bt != 0;
+        switch_prefs.bluetooth = on ? 1 : 0;
+        save_switch_prefs();
+        logmsg("bluetooth %s requested (saved)", on ? "on" : "off");
         if (on && bt_deep_pid > 0) {
             // A deep recovery is already rebuilding the controller; keep waiting.
             radio_request(WAKE_BT, true);
@@ -1644,6 +1767,9 @@ static void apply_switches(void) {
     }
     int hotspot = rootd_control_take(false);
     if (hotspot >= 0) {
+        switch_prefs.hotspot = hotspot != 0 ? 1 : 0;
+        save_switch_prefs();
+        logmsg("hotspot %s requested (saved)", hotspot ? "on" : "off");
         radio_request(WAKE_AP, hotspot != 0);
         publish_switches(actual_bt, pending_switches() | 2u);
         if (hotspot) hotspot_enable();
@@ -1654,26 +1780,30 @@ static void apply_switches(void) {
 
 static int send_request(int argc, char **argv) {
     // allplay-rootd --request bluetooth on
+    const char *usage =
+        "usage: allplay-rootd --request <bluetooth|hotspot|va-block|sim-share|theater|megaphone|seat|qt-patch> <on|off>\n"
+        "       allplay-rootd --request bt-adapter <auto|front|rear>\n"
+        "       allplay-rootd --request qt-restart run\n";
     if (argc != 4) {
-        fputs("usage: allplay-rootd --request <bluetooth|hotspot|va-block|sim-share|theater|megaphone|seat> <on|off>\n"
-              "       allplay-rootd --request bt-adapter <auto|front|rear>\n", stderr);
+        fputs(usage, stderr);
         return 2;
     }
     bool adapter = !strcmp(argv[2], "bt-adapter");
     bool adapter_arg = !strcmp(argv[3], "auto") || !strcmp(argv[3], "front") || !strcmp(argv[3], "rear");
-    if (adapter ? !adapter_arg :
-        ((strcmp(argv[2], "bluetooth") && strcmp(argv[2], "hotspot") &&
-          strcmp(argv[2], "va-block") && strcmp(argv[2], "sim-share") &&
-          strcmp(argv[2], "theater") && strcmp(argv[2], "megaphone") &&
-          strcmp(argv[2], "seat")) ||
-         (strcmp(argv[3], "on") && strcmp(argv[3], "off")))) {
-        fputs("usage: allplay-rootd --request <bluetooth|hotspot|va-block|sim-share|theater|megaphone|seat> <on|off>\n"
-              "       allplay-rootd --request bt-adapter <auto|front|rear>\n", stderr);
+    bool onoff = !strcmp(argv[3], "on") || !strcmp(argv[3], "off");
+    bool known = !strcmp(argv[2], "bluetooth") || !strcmp(argv[2], "hotspot") ||
+                 !strcmp(argv[2], "va-block") || !strcmp(argv[2], "sim-share") ||
+                 !strcmp(argv[2], "theater") || !strcmp(argv[2], "megaphone") ||
+                 !strcmp(argv[2], "seat") || !strcmp(argv[2], "qt-patch");
+    bool qt_restart = !strcmp(argv[2], "qt-restart") && !strcmp(argv[3], "run");
+    if ((!adapter && !qt_restart && !(known && onoff)) || (adapter && !adapter_arg)) {
+        fputs(usage, stderr);
         return 2;
     }
     if ((!strcmp(argv[2], "va-block") || !strcmp(argv[2], "sim-share") ||
          !strcmp(argv[2], "theater") || !strcmp(argv[2], "megaphone") ||
-         !strcmp(argv[2], "seat")) && getuid() != 0) {
+         !strcmp(argv[2], "seat") || !strcmp(argv[2], "qt-patch") ||
+         qt_restart) && getuid() != 0) {
         fprintf(stderr, "allplay-rootd: %s requires root\n", argv[2]);
         return 1;
     }
@@ -1714,10 +1844,17 @@ static int serve(void) {
     carplay_limit_log(CARPLAY_LOG_LIMIT);
     sync_sharing(NULL); // Recover only our rules after an unclean exit.
 
-    // A bind mount can outlive an abruptly terminated daemon. Each new
-    // session starts with the factory hosts file, never a saved request.
-    if (!rootd_domain_set(false))
-        logmsg("va-block startup cleanup: %s", strerror(errno));
+    // Keep an active OTA hosts overlay across rootd/QtCar restarts. The
+    // independent OTA guard also holds iptables and the updater while rootd
+    // is down; only clean stale state when the saved switch is off or the
+    // overlay is not actually mounted.
+    bool keep_va_hosts = saved_va_block_on();
+    if (!keep_va_hosts) {
+        if (!rootd_domain_set(false))
+            logmsg("va-block startup cleanup: %s", strerror(errno));
+    } else if (rootd_domain_status() != 1) {
+        (void)rootd_domain_set(false); // remove stale staging file, not mounted
+    }
 
     int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
     if (fd < 0) {
@@ -1778,17 +1915,62 @@ static int serve(void) {
     megaphone_state = rootd_megaphone_init();
     seat_state = rootd_seat_init();
     rootd_service_mode_init();
+    rootd_optimize_init();
+    (void)rootd_qt_patch_init();
     unlink(PAIRING_PATH);
     withdraw_hotspot();
     forget_adapter();
-    rootd_state_previous(&actual_bt, &actual_hotspot);
+    int previous_bt = -1, previous_hotspot = -1;
+    rootd_state_previous(&previous_bt, &previous_hotspot);
+    if (!rootd_prefs_load(switch_prefs_path(), &switch_prefs)) {
+        // First run after upgrading: migrate the last live snapshot once.
+        switch_prefs.bluetooth = previous_bt == 1 ? 1 : 0;
+        switch_prefs.hotspot = previous_hotspot == 1 ? 1 : 0;
+        switch_prefs.va_block = rootd_domain_status() == 1 ? 1 : 0;
+        switch_prefs.sim_share = 0;
+        save_switch_prefs();
+    } else {
+        logmsg("switch preferences: bluetooth=%d hotspot=%d va-block=%d sim-share=%d",
+               switch_prefs.bluetooth, switch_prefs.hotspot, switch_prefs.va_block,
+               switch_prefs.sim_share);
+    }
+    actual_bt = -1;
+    actual_hotspot = -1;
     observe_suspend();
-    // Our profiles disappeared with the old daemon. ConnMan outlives it,
-    // so read its live AP state instead of restoring a stale request.
-    if (actual_bt == 1) {
+    if (switch_prefs.va_block == 1) {
+        if (rootd_domain_status() == 1) {
+            logmsg("va-block kept active across restart");
+        } else if (rootd_domain_set(true)) {
+            logmsg("va-block restored on");
+        } else {
+            logmsg("va-block restore failed: %s", strerror(errno));
+            switch_prefs.va_block = 0;
+            save_switch_prefs();
+        }
+    }
+    ensure_ota_guard();
+    next_ota_guard_check = now_ms() + 5000;
+    share_requested = switch_prefs.sim_share == 1;
+    if (share_requested) logmsg("sim-share restored on");
+    // Our profiles disappeared with the old daemon. Restore the last requested
+    // switch states instead of dropping them when QtCar/rootd restarts.
+    if (switch_prefs.bluetooth == 1) {
         radio_request(WAKE_BT, true);
-        publish_switches(actual_bt, 1);
+        actual_bt = 1;
+        publish_switches(actual_bt, pending_switches() | 1u);
         bt_try_enable();
+    } else {
+        radio_request(WAKE_BT, false);
+    }
+    if (switch_prefs.hotspot == 1) {
+        radio_request(WAKE_AP, true);
+        if (sap_enabled() != 1) {
+            logmsg("restoring Wi-Fi hotspot on");
+            publish_switches(actual_bt, pending_switches() | 2u);
+            hotspot_enable();
+        }
+    } else {
+        radio_request(WAKE_AP, false);
     }
     sync_switches();
     rootd_phones_sync(ensure_bus() ? bus : NULL, DEVICES_PATH, viewer_group, NULL,
@@ -1810,6 +1992,10 @@ static int serve(void) {
         if (!running) break;
         if (pr > 0 && (p[1].revents & POLLIN) && info_listener == p[1].fd)
             reply_hotspot_info();
+        if (now_ms() >= next_ota_guard_check) {
+            ensure_ota_guard();
+            next_ota_guard_check = now_ms() + 5000;
+        }
         qtcar_tick();
         if (tick_advanced_switches())
             publish_switches(actual_bt, pending_switches());
@@ -1845,7 +2031,9 @@ static int serve(void) {
     rootd_mfi_stop();
     rootd_control_stop();
     bool restored = rootd_restore_close();
-    if (!rootd_domain_set(false)) {
+    if (switch_prefs.va_block == 1) {
+        logmsg("va-block kept active for OTA guard");
+    } else if (!rootd_domain_set(false)) {
         logmsg("va-block shutdown cleanup: %s", strerror(errno));
         restored = false;
     }
@@ -1854,6 +2042,7 @@ static int serve(void) {
     rootd_megaphone_close();
     rootd_seat_close();
     rootd_service_mode_close();
+    rootd_optimize_close();
     bt_deep_cancel();
     rootd_state_close();
     withdraw_hotspot();
@@ -1915,7 +2104,7 @@ int main(int argc, char **argv) {
               "  allplay-rootd --request bluetooth on|off\n"
               "  allplay-rootd --request hotspot on|off\n"
               "  allplay-rootd --request sim-share on|off  (root only)\n"
-              "  allplay-rootd --request va-block on|off  (va.car.cn, root only)\n"
+              "  allplay-rootd --request va-block on|off  (all OTA domains, root only)\n"
               "  allplay-rootd --request theater on|off  (root only)\n"
               "  allplay-rootd --request megaphone on|off  (root only)\n"
               "  allplay-rootd --request seat on|off  (root only)\n"

@@ -27,8 +27,9 @@ static pthread_mutex_t device_lock = PTHREAD_MUTEX_INITIALIZER;
 static DeviceCommand device;
 static PairCommand pairing;
 static time_t device_expires, pair_expires, va_expires, share_expires, theater_expires, megaphone_expires,
-    seat_expires, service_expires;
-static int va_block = -1, sim_share = -1, theater = -1, megaphone = -1, seat = -1, service_mode = -1;
+    seat_expires, service_expires, optimize_expires, qt_patch_expires, qt_restart_expires;
+static int va_block = -1, sim_share = -1, theater = -1, megaphone = -1, seat = -1, service_mode = -1,
+    optimize_request = -1, qt_patch = -1, qt_restart = -1;
 enum { COMMAND_SECONDS = 6 };
 static pid_t current;
 static time_t last_heartbeat;
@@ -256,7 +257,11 @@ static void receive_one(bool *confirmed) {
     bool speaker = !strcmp(cmd, "megaphone on") || !strcmp(cmd, "megaphone off");
     bool seat_cmd = !strcmp(cmd, "seat on") || !strcmp(cmd, "seat off");
     bool service_cmd = !strcmp(cmd, "service-mode enter");
-    if (share || video || speaker || seat_cmd || service_cmd ||
+    bool optimize_cmd = !strcmp(cmd, "optimize run");
+    bool qt_patch_cmd = !strcmp(cmd, "qt-patch on") || !strcmp(cmd, "qt-patch off");
+    bool qt_restart_cmd = !strcmp(cmd, "qt-restart run");
+    if (share || video || speaker || seat_cmd || service_cmd || optimize_cmd ||
+        qt_patch_cmd || qt_restart_cmd ||
         !strcmp(cmd, "va-block on") || !strcmp(cmd, "va-block off")) {
         if (cred.uid != 0 && !is_program(cred.pid, view_path)) return;
         // Do not apply a stale tap after a slow ConnMan operation.
@@ -265,6 +270,15 @@ static void receive_one(bool *confirmed) {
         if (service_cmd) {
             service_mode = 1;
             service_expires = now + 3;
+        } else if (optimize_cmd) {
+            optimize_request = 1;
+            optimize_expires = now + 3;
+        } else if (qt_patch_cmd) {
+            qt_patch = !strcmp(cmd, "qt-patch on");
+            qt_patch_expires = now + 6;
+        } else if (qt_restart_cmd) {
+            qt_restart = 1;
+            qt_restart_expires = now + 3;
         } else if (share) {
             sim_share = !strcmp(cmd, "sim-share on");
             share_expires = now + 3;
@@ -403,6 +417,31 @@ int rootd_control_take_service_mode(void) {
     return value;
 }
 
+int rootd_control_take_optimize(void) {
+    pthread_mutex_lock(&device_lock);
+    int value = seconds_now() >= optimize_expires ? -1 : optimize_request;
+    optimize_request = -1;
+    pthread_mutex_unlock(&device_lock);
+    return value;
+}
+
+int rootd_control_take_qt_patch(void) {
+    pthread_mutex_lock(&device_lock);
+    // Turning the patch off must survive a busy main loop; enabling can expire.
+    int value = qt_patch == 1 && seconds_now() >= qt_patch_expires ? -1 : qt_patch;
+    qt_patch = -1;
+    pthread_mutex_unlock(&device_lock);
+    return value;
+}
+
+int rootd_control_take_qt_restart(void) {
+    pthread_mutex_lock(&device_lock);
+    int value = seconds_now() >= qt_restart_expires ? -1 : qt_restart;
+    qt_restart = -1;
+    pthread_mutex_unlock(&device_lock);
+    return value;
+}
+
 unsigned rootd_control_pending(void) {
     return (atomic_load(&bluetooth) >= 0 ? 1u : 0u) |
            (atomic_load(&hotspot) >= 0 ? 2u : 0u);
@@ -429,4 +468,7 @@ void rootd_control_stop(void) {
     theater = -1;
     megaphone = -1;
     seat = -1;
+    optimize_request = -1;
+    qt_patch = -1;
+    qt_restart = -1;
 }

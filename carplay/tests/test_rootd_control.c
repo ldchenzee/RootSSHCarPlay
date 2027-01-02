@@ -413,6 +413,24 @@ int main(void) {
         rootd_control_stop();
         CHECK(atomic_load(&beats) == previous + 1 && atomic_load(&pauses) == 6);
     }
+    // QtCar patch switch and manual restart use the same authenticated channel.
+    wake = rootd_control_start(fd, getuid(), SELF, SELF, NULL);
+    CHECK(wake >= 0);
+    submit(sender, "qt-patch on");
+    CHECK(take_wake(wake) == 1);
+    CHECK(rootd_control_take_qt_patch() == 1 && rootd_control_take_qt_patch() == -1);
+    submit(sender, "qt-patch off");
+    CHECK(take_wake(wake) == 1);
+    CHECK(rootd_control_take_qt_patch() == 0 && rootd_control_take_qt_patch() == -1);
+    submit(sender, "qt-restart run");
+    CHECK(take_wake(wake) == 1);
+    CHECK(rootd_control_take_qt_restart() == 1 && rootd_control_take_qt_restart() == -1);
+    submit(sender, "qt-patch true");
+    submit(sender, "qt-restart");
+    submit(sender, "qt-restart on");
+    struct pollfd quiet = {wake, POLLIN, 0};
+    CHECK(poll(&quiet, 1, 50) == 0);
+    rootd_control_stop();
     test_info_socket(fd);
     close(sender);
     close(fd);

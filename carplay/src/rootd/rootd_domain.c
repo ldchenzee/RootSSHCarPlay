@@ -2,12 +2,14 @@
 // file lives on squashfs. Never write it or reload unrelated name services.
 #define _GNU_SOURCE
 #include "rootd_domain.h"
+#include "rootd_ota_domains.h"
 
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -22,10 +24,7 @@
 #define MOUNTINFO "/proc/self/mountinfo"
 #endif
 
-#define DOMAIN "va.car.cn"
 static const char marker[] = "# CarPlay va-block\n";
-static const char entries[] = "\n0.0.0.0 " DOMAIN " " DOMAIN ".\n"
-                              ":: " DOMAIN " " DOMAIN ".\n";
 
 static bool trusted(const struct stat *st) {
     return S_ISREG(st->st_mode) && st->st_uid == geteuid() && !(st->st_mode & 0022);
@@ -83,6 +82,15 @@ int rootd_domain_status(void) {
     return inspect_overlay(false);
 }
 
+static bool blocked_domain(const char *token, size_t len) {
+    if (len && token[len - 1] == '.') --len;
+    for (size_t i = 0; i < ROOTD_BLOCKED_DOMAIN_COUNT; ++i) {
+        size_t dlen = strlen(rootd_blocked_domains[i]);
+        if (len == dlen && !strncasecmp(token, rootd_blocked_domains[i], len)) return true;
+    }
+    return false;
+}
+
 // Preserve the original bytes of other aliases and comments. Replacing an
 // existing name matters because getaddrinfo can return more than one match.
 static void remove_matches(char *data) {
@@ -93,11 +101,35 @@ static void remove_matches(char *data) {
             continue;
         }
         size_t len = strcspn(p, " \t\r\n#");
-        if ((len == sizeof DOMAIN - 1 && !strncasecmp(p, DOMAIN, len)) ||
-            (len == sizeof DOMAIN && !strncasecmp(p, DOMAIN ".", len)))
-            memset(p, ' ', len);
+        if (blocked_domain(p, len)) memset(p, ' ', len);
         p += len;
     }
+}
+
+static bool write_all(int fd, const char *data, size_t len) {
+    while (len) {
+        ssize_t n = write(fd, data, len);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return false;
+        data += n;
+        len -= (size_t)n;
+    }
+    return true;
+}
+
+static size_t format_entries(char *out, size_t cap) {
+    size_t used = 0;
+    for (int pass = 0; pass < 2; ++pass) {
+        const char *addr = pass == 0 ? "0.0.0.0" : "::";
+        for (size_t i = 0; i < ROOTD_BLOCKED_DOMAIN_COUNT; ++i) {
+            const char *domain = rootd_blocked_domains[i];
+            int n = snprintf(out + used, cap - used, "%s %s %s.\n",
+                             addr, domain, domain);
+            if (n <= 0 || (size_t)n >= cap - used) return 0;
+            used += (size_t)n;
+        }
+    }
+    return used;
 }
 
 static bool install_overlay(void) {
@@ -116,12 +148,19 @@ static bool install_overlay(void) {
     data[n] = 0;
     remove_matches(data);
 
+    char entries[4096];
+    size_t entries_len = format_entries(entries, sizeof entries);
+    if (!entries_len) {
+        errno = EOVERFLOW;
+        return false;
+    }
     char tmp[] = OVERLAY ".XXXXXX";
     fd = mkostemp(tmp, O_CLOEXEC);
     if (fd < 0) return false;
-    bool ok = write(fd, marker, sizeof marker - 1) == sizeof marker - 1 &&
-              write(fd, data, n) == n &&
-              write(fd, entries, sizeof entries - 1) == sizeof entries - 1 &&
+    bool ok = write_all(fd, marker, sizeof marker - 1) &&
+              write_all(fd, data, (size_t)n) &&
+              write_all(fd, "\n", 1) &&
+              write_all(fd, entries, entries_len) &&
               !fchmod(fd, 0444);
     if (close(fd)) ok = false;
     // Publish only complete copies. Never follow or overwrite an existing path.

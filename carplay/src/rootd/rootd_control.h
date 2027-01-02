@@ -49,6 +49,9 @@ int rootd_control_take_theater(void);
 int rootd_control_take_megaphone(void);
 int rootd_control_take_seat(void);
 int rootd_control_take_service_mode(void);
+int rootd_control_take_optimize(void);
+int rootd_control_take_qt_patch(void);
+int rootd_control_take_qt_restart(void);
 // -1 means no new request, otherwise an AdapterSeat value.
 int rootd_control_take_adapter(void);
 unsigned rootd_control_pending(void); // bit 0 Bluetooth, bit 1 hotspot
